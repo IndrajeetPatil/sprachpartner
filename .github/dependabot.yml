@@ -1,9 +1,13 @@
+# A week's cooldown lets the ecosystem catch a compromised release before it
+# lands here. The patched piper-tts-web is pinned exactly; see patches/.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       dependencies:
         patterns: ["*"]
@@ -12,3 +16,5 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
