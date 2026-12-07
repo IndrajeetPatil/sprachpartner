@@ -82,7 +82,8 @@ async function loadAsr(
     target.addEventListener("message", listener);
   });
   loading = { model, promise, onProgress };
-  send({ type: "load", model, encoder: asrOption(model).encoder });
+  const { revision, encoder } = asrOption(model);
+  send({ type: "load", model, revision, encoder });
   return promise;
 }
 

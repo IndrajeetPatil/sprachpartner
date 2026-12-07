@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 
 import {
-  asrCached,
+  asrStored,
   deleteAsr,
   deleteLlm,
-  llmCached,
+  llmStored,
   deleteVoice,
   storagePersisted,
   voiceCached,
@@ -55,7 +55,7 @@ function candidates(): CachedModel[] {
  * @returns True when cached.
  */
 async function isCached(model: CachedModel): Promise<boolean> {
-  const check = { llm: llmCached, asr: asrCached, voice: voiceCached }[
+  const check = { llm: llmStored, asr: asrStored, voice: voiceCached }[
     model.kind
   ];
   return check(model.id);

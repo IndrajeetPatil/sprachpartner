@@ -2,6 +2,7 @@
 // exposes the three calls the tutor needs.
 import type { InitProgressReport, WebWorkerMLCEngine } from "@mlc-ai/web-llm";
 
+import { webLlmConfig } from "./modelCache.ts";
 import { llmOption } from "./models.ts";
 import {
   feedbackMessages,
@@ -113,7 +114,10 @@ async function loadLlm(
             type: "module",
           }),
           model,
-          { initProgressCallback: (report) => progressListener(report) },
+          {
+            appConfig: await webLlmConfig(),
+            initProgressCallback: (report) => progressListener(report),
+          },
         );
       } else {
         engine.setInitProgressCallback((report) => progressListener(report));

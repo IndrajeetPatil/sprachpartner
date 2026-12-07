@@ -1,46 +1,103 @@
 // Whether a model is already in this browser's cache, so the app only asks
 // for consent when something would actually be downloaded.
+import type { AppConfig } from "@mlc-ai/web-llm";
+
+import { pinnedAppConfig } from "./llmConfig.ts";
+import { asrOption } from "./models.ts";
 
 /** Cache Storage name Transformers.js stores model files under. */
 const TRANSFORMERS_CACHE = "transformers-cache";
 
+let appConfig: Promise<AppConfig> | null = null;
+
 /**
- * Whether WebLLM has every file of a model cached.
+ * The pinned WebLLM configuration, built once. Loads WebLLM on first use.
+ * @returns Configuration for every WebLLM call that takes one.
+ */
+async function webLlmConfig(): Promise<AppConfig> {
+  appConfig ??= import("@mlc-ai/web-llm").then(({ prebuiltAppConfig }) =>
+    pinnedAppConfig(prebuiltAppConfig),
+  );
+  return appConfig;
+}
+
+/**
+ * Whether WebLLM has every file of the pinned build of a model cached.
  * @param id - WebLLM model id.
  * @returns True when nothing needs downloading.
  */
 async function llmCached(id: string): Promise<boolean> {
   const { hasModelInCache } = await import("@mlc-ai/web-llm");
-  return hasModelInCache(id).catch(() => false);
+  return hasModelInCache(id, await webLlmConfig()).catch(() => false);
 }
 
 /**
- * Whether a Whisper model's weights are cached.
- * @param id - Hugging Face model id.
- * @returns True when both ONNX graphs are cached.
+ * Whether any build of a model takes up space: the pinned one, or one
+ * downloaded before models were pinned, which only deletion still reaches.
+ * @param id - WebLLM model id.
+ * @returns True when some build is cached.
  */
-async function asrCached(id: string): Promise<boolean> {
+async function llmStored(id: string): Promise<boolean> {
+  const { hasModelInCache } = await import("@mlc-ai/web-llm");
+  return (await llmCached(id)) || hasModelInCache(id).catch(() => false);
+}
+
+/**
+ * Cached Transformers.js URLs of a Whisper model's two ONNX graphs.
+ * @param id - Hugging Face model id.
+ * @param revision - Only count files of this commit, if given.
+ * @returns True when both graphs are cached.
+ */
+async function hasWhisperGraphs(
+  id: string,
+  revision?: string,
+): Promise<boolean> {
   if (!("caches" in globalThis)) {
     return false;
   }
   const cache = await caches.open(TRANSFORMERS_CACHE);
-  const urls = (await cache.keys()).map((request) => request.url);
-  const has = (file: string) =>
-    urls.some((url) => url.includes(`/${id}/`) && url.includes(file));
+  const urls = (await cache.keys())
+    .map((request) => request.url)
+    .filter(
+      (url) =>
+        url.includes(`/${id}/`) &&
+        (revision === undefined || url.includes(`/${revision}/`)),
+    );
+  const has = (file: string) => urls.some((url) => url.includes(file));
   return has("encoder_model") && has("decoder_model_merged");
 }
 
 /**
- * Deletes every cached file of a WebLLM model (weights, runtime, config).
+ * Whether the pinned commit of a Whisper model is cached.
+ * @param id - Hugging Face model id.
+ * @returns True when both ONNX graphs are cached.
+ */
+async function asrCached(id: string): Promise<boolean> {
+  return hasWhisperGraphs(id, asrOption(id).revision);
+}
+
+/**
+ * Whether any commit of a Whisper model takes up space.
+ * @param id - Hugging Face model id.
+ * @returns True when some copy is cached.
+ */
+async function asrStored(id: string): Promise<boolean> {
+  return hasWhisperGraphs(id);
+}
+
+/**
+ * Deletes every cached file of a WebLLM model (weights, runtime, config),
+ * including a build downloaded before models were pinned.
  * @param id - WebLLM model id.
  */
 async function deleteLlm(id: string): Promise<void> {
   const { deleteModelAllInfoInCache } = await import("@mlc-ai/web-llm");
-  await deleteModelAllInfoInCache(id);
+  await deleteModelAllInfoInCache(id, await webLlmConfig());
+  await deleteModelAllInfoInCache(id).catch(() => undefined);
 }
 
 /**
- * Deletes every cached file of a Whisper model.
+ * Deletes every cached file of a Whisper model, whatever its commit.
  * @param id - Hugging Face model id.
  */
 async function deleteAsr(id: string): Promise<void> {
@@ -121,8 +178,11 @@ function connection(): Connection {
 }
 
 export {
+  webLlmConfig,
   llmCached,
+  llmStored,
   asrCached,
+  asrStored,
   deleteLlm,
   deleteAsr,
   voiceCached,

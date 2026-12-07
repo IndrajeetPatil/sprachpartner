@@ -48,9 +48,14 @@ function onProgress(info: ProgressInfo): void {
 /**
  * Loads a Whisper model unless it is already loaded.
  * @param model - Hugging Face model id.
+ * @param revision - Commit to download.
  * @param encoder - Encoder precision.
  */
-async function load(model: string, encoder: "fp32" | "fp16"): Promise<void> {
+async function load(
+  model: string,
+  revision: string,
+  encoder: "fp32" | "fp16",
+): Promise<void> {
   if (recogniser !== null && loadedModel === model) {
     post({ type: "ready" });
     return;
@@ -59,6 +64,7 @@ async function load(model: string, encoder: "fp32" | "fp16"): Promise<void> {
   recogniser = null;
   const gpu = "gpu" in navigator;
   recogniser = await pipeline("automatic-speech-recognition", model, {
+    revision,
     device: gpu ? "webgpu" : "wasm",
     dtype: gpu
       ? { encoder_model: encoder, decoder_model_merged: "q4" }
@@ -91,7 +97,7 @@ globalThis.addEventListener("message", (event: MessageEvent<AsrRequest>) => {
   const request = event.data;
   const task =
     request.type === "load"
-      ? load(request.model, request.encoder)
+      ? load(request.model, request.revision, request.encoder)
       : transcribe(request.id, request.audio);
   task.catch((error: unknown) => {
     post({
