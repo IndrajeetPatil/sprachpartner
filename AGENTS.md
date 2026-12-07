@@ -1,8 +1,8 @@
 # AGENTS.md
 
 German speaking practice: a static React app on GitHub Pages that runs a
-language model (WebLLM) and Whisper (Transformers.js) in the browser, and
-stores everything in IndexedDB. Start with the [README](README.md).
+language model (WebLLM), Whisper (Transformers.js), and a Piper voice in the
+browser, and stores everything in IndexedDB. Start with the [README](README.md).
 
 ## Commands
 
@@ -13,8 +13,10 @@ floors only rise.
 ## Invariants
 
 - Nothing leaves the device. No analytics, no remote APIs, no network
-  speech services: speech synthesis uses `localService` voices only, and
-  speech recognition stays on Whisper rather than the Web Speech API.
+  speech services: the voice is Piper with `localService` system voices as
+  the only fallback, and speech recognition stays on Whisper rather than the
+  Web Speech API. Runtime files (ONNX Runtime, phonemizer data) are
+  self-hosted, never loaded from a CDN.
 
 - Storage goes only through `src/lib/db.ts`; validate every stored or
   model-produced value with the Zod schemas in `src/lib/schemas.ts`. The
@@ -24,7 +26,7 @@ floors only rise.
   and still reading older records.
 
 - Model output is untrusted: `parseFeedback` must never throw, and malformed
-  output degrades to "no corrections".
+  output degrades to "not checked", never to "correct".
 
 - The tutor's reply and the correction check are separate calls; keep JSON
   mode out of the conversational reply.

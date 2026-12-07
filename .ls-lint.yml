@@ -1,7 +1,7 @@
 ls:
-  .dir: kebab-case | regex:\.(github)
+  .dir: kebab-case | regex:\.(github|agents)
   .*: kebab-case
-  .md: kebab-case | regex:(README|AGENTS|DESIGN|LICENSE)
+  .md: kebab-case | regex:(README|AGENTS|DESIGN|LICENSE|SKILL)
   .toml: kebab-case | regex:_typos
   .ts: camelCase
   .config.ts: kebab-case

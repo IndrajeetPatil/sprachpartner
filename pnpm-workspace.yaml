@@ -15,3 +15,8 @@ peerDependencyRules:
 # without this pnpm only warns, so a stale local Node quietly builds the site
 # with different semantics from CI. pnpm 11+ ignores this setting in .npmrc.
 engineStrict: true
+# Neither install script is needed in the browser build: onnxruntime-node
+# (pulled in by Transformers.js for Node) and protobufjs's postinstall.
+allowBuilds:
+  onnxruntime-node: false
+  protobufjs: false
