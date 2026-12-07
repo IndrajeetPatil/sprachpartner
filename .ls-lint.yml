@@ -1,0 +1,32 @@
+ls:
+  .dir: kebab-case | regex:\.(github)
+  .*: kebab-case
+  .md: kebab-case | regex:(README|AGENTS|DESIGN|LICENSE)
+  .toml: kebab-case | regex:_typos
+  .ts: camelCase
+  .config.ts: kebab-case
+  .d.ts: kebab-case
+
+  src/components:
+    .tsx: PascalCase
+    .ts: camelCase
+
+  src:
+    .dir: kebab-case
+    .ts: camelCase
+    .test.ts: camelCase
+    .tsx: PascalCase | regex:main
+
+  tests/e2e:
+    .spec.ts: kebab-case
+
+ignore:
+  - .git
+  - node_modules
+  - dist
+  - coverage
+  - .fallow
+  - playwright-report
+  - test-results
+  - LICENSE
+  - .rumdl_cache

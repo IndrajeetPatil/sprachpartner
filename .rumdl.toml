@@ -1,0 +1,14 @@
+# rumdl (Markdown linter) configuration.
+
+[global]
+disable = ["MD013"]
+exclude = ["node_modules", "dist"]
+
+[MD025]
+# DESIGN.md's front matter holds a nested `title:` typography token; rumdl
+# reads it as the document title and flags the real `# DESIGN.md` heading.
+front-matter-title = ""
+
+[MD033]
+# Mermaid line breaks inside node labels.
+allowed-elements = ["br"]

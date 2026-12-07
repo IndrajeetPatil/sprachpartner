@@ -1,0 +1,295 @@
+// Page-side client for the WebLLM worker: loads one model at a time and
+// exposes the three calls the tutor needs.
+import type { InitProgressReport, WebWorkerMLCEngine } from "@mlc-ai/web-llm";
+
+import { llmOption } from "./models.ts";
+import {
+  feedbackMessages,
+  parseFeedback,
+  replyMessages,
+  translateMessages,
+} from "./prompts.ts";
+import type { ChatTurn } from "./prompts.ts";
+import type { Feedback, Level, Message } from "./schemas.ts";
+
+let engine: WebWorkerMLCEngine | null = null;
+/**
+ * Model calls run one at a time on the GPU; queueing them here lets callers
+ * fire requests freely (a translation during a correction check) without
+ * the engine rejecting overlapping requests.
+ */
+let queue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Milliseconds as seconds for the timing log.
+ * @param ms - Duration.
+ * @returns For example "2.4 s".
+ */
+function seconds(ms: number): string {
+  return `${(ms / 1000).toFixed(1)} s`;
+}
+
+/**
+ * A token rate for the timing log.
+ * @param value - Tokens per second, if reported.
+ * @returns Rounded rate, or "?".
+ */
+function rate(value: number | undefined): string {
+  return value === undefined ? "?" : Math.round(value).toString();
+}
+
+interface Usage {
+  prompt_tokens: number;
+  completion_tokens: number;
+  extra?: { prefill_tokens_per_s?: number; decode_tokens_per_s?: number };
+}
+
+/**
+ * Logs where a model call spent its time, for diagnosing slow turns in the
+ * browser console.
+ * @param label - Call kind.
+ * @param queuedAt - When the call was requested.
+ * @param startedAt - When it reached the model.
+ * @param usage - Token counts and speeds reported by WebLLM.
+ */
+function logTiming(
+  label: string,
+  queuedAt: number,
+  startedAt: number,
+  usage: Usage | undefined,
+): void {
+  console.info(
+    `[tutor] ${label}: queued ${seconds(startedAt - queuedAt)}, ran ${seconds(performance.now() - startedAt)}; ` +
+      `prompt ${usage?.prompt_tokens ?? "?"} tokens at ${rate(usage?.extra?.prefill_tokens_per_s)}/s, ` +
+      `output ${usage?.completion_tokens ?? "?"} tokens at ${rate(usage?.extra?.decode_tokens_per_s)}/s`,
+  );
+}
+
+/**
+ * Runs a model call after every call queued before it.
+ * @param task - The call, given the time it started.
+ * @returns Its result.
+ */
+async function exclusive<T>(
+  task: (queuedAt: number) => Promise<T>,
+): Promise<T> {
+  const queuedAt = performance.now();
+  const result = queue.then(async () => task(queuedAt));
+  queue = result.catch(() => undefined);
+  return result;
+}
+let loadedModel = "";
+let loading: Promise<void> | null = null;
+let progressListener: (report: InitProgressReport) => void = () => {};
+
+/**
+ * Loads a model, reusing the worker; a second call for the same model joins
+ * the first.
+ * @param model - WebLLM model id.
+ * @param onProgress - Download and compile progress.
+ * @returns Resolves when the model can generate.
+ */
+async function loadLlm(
+  model: string,
+  onProgress: (report: InitProgressReport) => void,
+): Promise<void> {
+  progressListener = onProgress;
+  if (engine !== null && loadedModel === model) {
+    return;
+  }
+  if (loading !== null) {
+    // Another load is running, possibly of a different model: wait for it,
+    // then load this one if it is still not the loaded model.
+    await loading;
+    return loadLlm(model, onProgress);
+  }
+  loading = (async () => {
+    try {
+      if (engine === null) {
+        // Loaded on demand: the library is large and the home screen needs none of it.
+        const { CreateWebWorkerMLCEngine } = await import("@mlc-ai/web-llm");
+        engine = await CreateWebWorkerMLCEngine(
+          new Worker(new URL("llmWorker.ts", import.meta.url), {
+            type: "module",
+          }),
+          model,
+          { initProgressCallback: (report) => progressListener(report) },
+        );
+      } else {
+        engine.setInitProgressCallback((report) => progressListener(report));
+        await engine.reload(model);
+      }
+      loadedModel = model;
+    } finally {
+      loading = null;
+    }
+  })();
+  return loading;
+}
+
+/**
+ * The loaded engine.
+ * @returns The engine.
+ */
+function ready(): WebWorkerMLCEngine {
+  if (engine === null) {
+    throw new Error("language model not loaded");
+  }
+  return engine;
+}
+
+/**
+ * WebLLM-specific request options for the loaded model.
+ * @returns Options that turn off visible reasoning where a model has it.
+ */
+function extraBody(): { extra_body?: { enable_thinking: boolean } } {
+  return llmOption(loadedModel).thinking
+    ? { extra_body: { enable_thinking: false } }
+    : {};
+}
+
+/**
+ * Streams the tutor's next message.
+ * @param topic - Conversation topic.
+ * @param level - Learner level.
+ * @param messages - Conversation so far.
+ * @param onText - Called with the text so far after each chunk.
+ * @returns The full reply.
+ */
+async function streamReply(
+  topic: string,
+  level: Level,
+  messages: readonly Message[],
+  onText: (text: string) => void,
+): Promise<string> {
+  return exclusive(async (queuedAt) => {
+    const startedAt = performance.now();
+    const chunks = await ready().chat.completions.create({
+      messages: replyMessages(topic, level, messages),
+      stream: true,
+      stream_options: { include_usage: true },
+      temperature: 0.8,
+      max_tokens: 160,
+      ...extraBody(),
+    });
+    let reply = "";
+    let usage: Usage | undefined = undefined;
+    for await (const chunk of chunks) {
+      reply += chunk.choices[0]?.delta.content ?? "";
+      usage = chunk.usage ?? usage;
+      onText(stripThinking(reply));
+    }
+    logTiming("reply", queuedAt, startedAt, usage);
+    return stripThinking(reply).trim();
+  });
+}
+
+/**
+ * Removes any reasoning block a model emitted despite being told not to.
+ * @param text - Model output.
+ * @returns Text without think tags.
+ */
+function stripThinking(text: string): string {
+  return text.replaceAll(/<think>[\s\S]*?(?:<\/think>|$)/gu, "").trimStart();
+}
+
+/**
+ * A non-streamed, deterministic completion; callers run it through
+ * {@link exclusive}. No schema-constrained decoding: compiling a JSON grammar
+ * for a large vocabulary can stall the first request for over a minute, so
+ * the prompt asks for JSON and {@link parseFeedback} reads it leniently.
+ * @param messages - Chat turns.
+ * @returns The model's text.
+ */
+async function complete(
+  messages: ChatTurn[],
+  queuedAt: number,
+): Promise<string> {
+  const startedAt = performance.now();
+  const reply = await ready().chat.completions.create({
+    messages,
+    stream: false,
+    temperature: 0,
+    max_tokens: 400,
+    ...extraBody(),
+  });
+  logTiming("check", queuedAt, startedAt, reply.usage);
+  return stripThinking(reply.choices[0]?.message.content ?? "");
+}
+
+/** A correction that takes longer than this is abandoned. */
+const CHECK_TIMEOUT_MS = 60_000;
+
+/**
+ * Checks one learner sentence.
+ * @param text - What the learner said.
+ * @param tutorText - The tutor's preceding message.
+ * @param source - Speech or keyboard.
+ * @param level - Learner level.
+ * @returns Corrections, or null when the check ran out of time or the
+ *   model's output was unusable.
+ */
+async function checkSentence(
+  text: string,
+  tutorText: string,
+  source: "voice" | "typed",
+  level: Level,
+): Promise<Feedback | null> {
+  // The timer starts when the check reaches the model, not while it waits
+  // behind the tutor's reply in the queue.
+  return exclusive(async (queuedAt) => {
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      interrupt();
+    }, CHECK_TIMEOUT_MS);
+    try {
+      const raw = await complete(
+        feedbackMessages(text, tutorText, source, level),
+        queuedAt,
+      );
+      return timedOut ? null : parseFeedback(raw, text);
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+}
+
+/**
+ * Translates a tutor message into English, streaming the text as it comes.
+ * @param text - German text.
+ * @param onText - Called with the translation so far.
+ * @returns English translation.
+ */
+async function translate(
+  text: string,
+  onText: (translation: string) => void,
+): Promise<string> {
+  return exclusive(async (queuedAt) => {
+    const startedAt = performance.now();
+    const chunks = await ready().chat.completions.create({
+      messages: translateMessages(text),
+      stream: true,
+      stream_options: { include_usage: true },
+      temperature: 0.3,
+      max_tokens: 300,
+      ...extraBody(),
+    });
+    let translation = "";
+    let usage: Usage | undefined = undefined;
+    for await (const chunk of chunks) {
+      translation += chunk.choices[0]?.delta.content ?? "";
+      usage = chunk.usage ?? usage;
+      onText(stripThinking(translation));
+    }
+    logTiming("translate", queuedAt, startedAt, usage);
+    return stripThinking(translation).trim();
+  });
+}
+
+/** Stops the current generation. */
+function interrupt(): void {
+  engine?.interruptGenerate();
+}
+
+export { loadLlm, streamReply, checkSentence, translate, interrupt };

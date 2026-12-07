@@ -1,0 +1,26 @@
+# typos spell-checker configuration: https://github.com/crate-ci/typos
+
+[default]
+locale = "en-gb"
+
+[files]
+extend-exclude = [
+  "pnpm-lock.yaml",
+  "coverage/",
+  # German practice content: prompts, topics, and test fixtures.
+  "src/lib/prompts.ts",
+  "src/lib/topics.ts",
+  "src/lib/*.test.ts",
+  "tests/e2e/",
+  # German interface copy.
+  "src/components/",
+]
+
+[default.extend-words]
+# CSS and DOM names mandate American English.
+color = "color"
+colors = "colors"
+center = "center"
+optimize = "optimize"
+dialog = "dialog"
+catalog = "catalog"

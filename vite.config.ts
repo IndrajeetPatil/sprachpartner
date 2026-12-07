@@ -1,0 +1,138 @@
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite-plus";
+
+// Vite+ configures the dev and build servers, the formatter (Oxfmt), the
+// linter (Oxlint), the unit tests (Vitest) and the task runner.
+
+const isCI = Boolean(process.env["CI"]);
+
+const GENERATED = [
+  "coverage/**",
+  "dist/**",
+  ".fallow/**",
+  "playwright-report/**",
+  "test-results/**",
+];
+
+export default defineConfig({
+  // GitHub Pages serves the site from /<repository>/; local runs use the root.
+  base: process.env["PAGES_BASE"] ?? "/",
+  server: { port: 5188, strictPort: true, host: "127.0.0.1" },
+  preview: { port: 5189, strictPort: true, host: "127.0.0.1" },
+  // The model runtimes are large by nature and load only when a chat starts.
+  build: { target: "es2024", chunkSizeWarningLimit: 7000 },
+  // The model runtimes run in module workers and load their own WASM.
+  worker: { format: "es" },
+  optimizeDeps: { exclude: ["@huggingface/transformers", "@mlc-ai/web-llm"] },
+  run: {
+    tasks: {
+      check: {
+        command: "vp check --deny-warnings --continue-on-error",
+        cache: false,
+      },
+      "test:unit": { command: "vp test --run --coverage", cache: false },
+      "test:e2e": { command: "playwright test", cache: false },
+      build: { command: "vp build --logLevel warn", cache: false },
+    },
+  },
+  test: {
+    include: ["src/**/*.test.ts"],
+    reporters: isCI ? ["dot", "github-actions"] : ["default"],
+    restoreMocks: true,
+    unstubGlobals: true,
+    sequence: { shuffle: true },
+    coverage: {
+      provider: "v8",
+      reportsDirectory: "coverage",
+      reporter: ["text", "html", "json"],
+      // Pure logic only; the workers, IndexedDB, audio and hooks run in the
+      // browser and are exercised by the end-to-end suite.
+      include: [
+        "src/lib/diff.ts",
+        "src/lib/prompts.ts",
+        "src/lib/resample.ts",
+        "src/lib/schemas.ts",
+        "src/lib/transcript.ts",
+        "src/lib/sentences.ts",
+      ],
+      thresholds: {
+        statements: 100,
+        // Most uncovered branches are `?? 0` guards for unchecked index access.
+        branches: 80,
+        functions: 100,
+        lines: 100,
+      },
+    },
+  },
+  fmt: {
+    printWidth: 80,
+    trailingComma: "all",
+    objectWrap: "preserve",
+    singleAttributePerLine: true,
+    sortImports: {},
+    ignorePatterns: [...GENERATED, "**/*.md", "pnpm-lock.yaml"],
+  },
+  lint: {
+    plugins: [
+      "eslint",
+      "typescript",
+      "unicorn",
+      "oxc",
+      "import",
+      "promise",
+      "vitest",
+      "react",
+      "react-perf",
+      "jsx-a11y",
+    ],
+    categories: {
+      correctness: "error",
+      suspicious: "error",
+      perf: "error",
+    },
+    env: { browser: true, node: true, builtin: true },
+    ignorePatterns: GENERATED,
+    options: {
+      typeAware: true,
+      typeCheck: true,
+      reportUnusedDisableDirectives: "error",
+    },
+    overrides: [
+      {
+        // Worker and worklet ports post to their page and take no target origin.
+        files: ["**/*Worker.ts", "public/*-worklet.js"],
+        rules: { "unicorn/require-post-message-target-origin": "off" },
+      },
+    ],
+    jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
+    rules: {
+      "vite-plus/prefer-vite-plus-imports": "error",
+      // Security: no DOM sinks that parse strings as HTML.
+      "no-restricted-properties": [
+        "error",
+        { property: "innerHTML" },
+        { property: "outerHTML" },
+        { property: "insertAdjacentHTML" },
+        { object: "document", property: "write" },
+      ],
+      "no-eval": "error",
+      "no-new-func": "error",
+      "typescript/no-floating-promises": "error",
+      "typescript/no-misused-promises": "error",
+      "react/rules-of-hooks": "error",
+      "react/exhaustive-deps": "error",
+      "import/no-unassigned-import": ["error", { allow: ["**/*.css"] }],
+      // The automatic JSX runtime needs no React import.
+      "react/react-in-jsx-scope": "off",
+      // React state is copy-on-write; mapping with spreads is how it updates.
+      "oxc/no-map-spread": "off",
+      // Promise chains here end in state setters, not return values.
+      "promise/always-return": "off",
+      "react-perf/jsx-no-new-function-as-prop": "off",
+      "react-perf/jsx-no-new-object-as-prop": "off",
+      "react-perf/jsx-no-new-array-as-prop": "off",
+    },
+  },
+  plugins: [react(), tailwindcss()],
+});

@@ -1,0 +1,17 @@
+catalog:
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
+  vite-plus: 1.9.0
+  vitest: 5.1.2
+  "@vitest/coverage-v8": 5.1.2
+overrides:
+  vite@*: "catalog:"
+  vitest@*: "catalog:"
+peerDependencyRules:
+  allowAny:
+    - vitest
+  allowedVersions:
+    vitest: "*"
+# Refuse to install under a Node or pnpm older than package.json's `engines`;
+# without this pnpm only warns, so a stale local Node quietly builds the site
+# with different semantics from CI. pnpm 11+ ignores this setting in .npmrc.
+engineStrict: true

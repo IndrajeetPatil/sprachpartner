@@ -1,0 +1,42 @@
+# AGENTS.md
+
+German speaking practice: a static React app on GitHub Pages that runs a
+language model (WebLLM) and Whisper (Transformers.js) in the browser, and
+stores everything in IndexedDB. Start with the [README](README.md).
+
+## Commands
+
+Run `make ci` before every push and `make test-e2e` for UI changes. `make`
+lists every target. Fix failures rather than weakening a check; coverage
+floors only rise.
+
+## Invariants
+
+- Nothing leaves the device. No analytics, no remote APIs, no network
+  speech services: speech synthesis uses `localService` voices only, and
+  speech recognition stays on Whisper rather than the Web Speech API.
+
+- Storage goes only through `src/lib/db.ts`; validate every stored or
+  model-produced value with the Zod schemas in `src/lib/schemas.ts`. The
+  theme is the one `localStorage` value, because it is read before paint.
+
+- Never change the meaning of a stored field without bumping `DB_VERSION`
+  and still reading older records.
+
+- Model output is untrusted: `parseFeedback` must never throw, and malformed
+  output degrades to "no corrections".
+
+- The tutor's reply and the correction check are separate calls; keep JSON
+  mode out of the conversational reply.
+
+- The build stays static and base-path aware: no absolute `/…` URLs (use
+  `import.meta.env.BASE_URL`), hash routes only.
+
+- `@mlc-ai/web-llm` is imported dynamically so the home screen stays small.
+
+- Tests and screenshots use a fresh browser profile, never real
+  conversations.
+
+## Design
+
+UI and styling follow [DESIGN.md](DESIGN.md).

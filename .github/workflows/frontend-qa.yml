@@ -1,0 +1,50 @@
+name: Frontend QA
+
+# Every change reaches `main` through a pull request, so QA runs on pull
+# requests; pushes to `main` only deploy (see pages.yml).
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: frontend-qa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend-qa:
+    name: Frontend QA
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Vite+
+        uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version-file: ".node-version"
+          cache: true
+          cache-toolchain: true
+          run-install: |
+            args: [--frozen-lockfile]
+
+      - name: Format, lint, and types (vp run check)
+        run: vp run check
+
+      - name: File names (ls-lint)
+        run: node --run file-naming
+
+      - name: Unit tests with coverage floors (vp run test:unit)
+        run: vp run test:unit
+
+      - name: Build (vp run build)
+        run: vp run build

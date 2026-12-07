@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    />
+    <meta
+      name="color-scheme"
+      content="light dark"
+    />
+    <meta
+      name="theme-color"
+      content="#faf8f4"
+    />
+    <title>Sprachpartner – Deutsch sprechen üben</title>
+    <meta
+      name="description"
+      content="Practise speaking German with a tutor that runs entirely in your browser: corrections, pronunciation hints, and nothing leaves your device."
+    />
+    <link
+      rel="icon"
+      href="favicon.svg"
+      type="image/svg+xml"
+    />
+    <script>
+      // Apply the stored or system theme before first paint; mirrors src/lib/theme.ts.
+      (() => {
+        const stored = localStorage.getItem("sprachpartner.theme");
+        const dark =
+          stored === "dark" ||
+          (stored !== "light" &&
+            matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", dark);
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script
+      type="module"
+      src="/src/main.tsx"
+    ></script>
+  </body>
+</html>
