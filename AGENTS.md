@@ -37,6 +37,11 @@ floors only rise.
 
 - `@mlc-ai/web-llm` is imported dynamically so the home screen stays small.
 
+- Every model download is pinned to a full commit hash in
+  `src/lib/models.ts`; never load from `main`. Pass `webLlmConfig()` to
+  every WebLLM call that takes an app config, and run `make models-audit`
+  before changing a pin.
+
 - Tests and screenshots use a fresh browser profile, never real
   conversations.
 

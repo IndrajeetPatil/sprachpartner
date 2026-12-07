@@ -68,10 +68,29 @@ Install the [Vite+](https://viteplus.dev) CLI, then:
 | `make dev` | Dev server on <http://127.0.0.1:5188> |
 | `make ci` | Format, lint, types, file names, unit tests, and the build |
 | `make test-e2e` | Playwright smoke tests (no model downloads) |
+| `make audit` | Known npm vulnerabilities and the model audit |
+| `make models-audit` | Hugging Face security scans, licence, and popularity of each pinned model |
+| `make update-deps` | Update npm packages and prek hooks |
 | `make hooks-install` | Install the prek Git hooks |
 
 Pushes to `main` deploy to GitHub Pages through
 [`pages.yml`](.github/workflows/pages.yml).
+
+## Model supply chain
+
+Every download is pinned to a commit, so an upstream change never alters
+what the app runs:
+
+| Download | Source | Pinned in |
+| --- | --- | --- |
+| Language models (f16 and f32 builds) | `mlc-ai/*` on Hugging Face | `LLM_REVISIONS` in [`models.ts`](src/lib/models.ts) |
+| Compiled WebGPU libraries | `mlc-ai/binary-mlc-llm-libs` on GitHub | `MODEL_LIB_REVISION` |
+| Whisper | `onnx-community/whisper-*` | each `ASR_OPTIONS` entry |
+| Thorsten voice | upstream `rhasspy/piper-voices` | `VOICE_OPTION`, applied by the pnpm patch in [`patches/`](patches) |
+
+Before moving a pin, run `make models-audit`: it fails on any security
+finding from Hugging Face's scanners at the pinned commit and reports
+licence, downloads, likes, and whether a newer commit exists.
 
 ## Limitations
 
