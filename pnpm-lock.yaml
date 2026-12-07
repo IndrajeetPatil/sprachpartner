@@ -197,6 +197,9 @@ overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@8.4.0
   vitest@*: 5.1.2
 
+patchedDependencies:
+  '@mintplex-labs/piper-tts-web@1.0.5': 1aa295103337d38355177be0882a915c63c6008ea8e1ea97d86fa9bdb2618d64
+
 importers:
 
   .:
@@ -214,8 +217,8 @@ importers:
         specifier: ^4.3.2
         version: 4.3.2(@types/node@26.6.11)
       '@mintplex-labs/piper-tts-web':
-        specifier: ^1.0.5
-        version: 1.0.5(onnxruntime-web@1.31.0-dev.20260914-8d85527a0)
+        specifier: 1.0.5
+        version: 1.0.5(patch_hash=1aa295103337d38355177be0882a915c63c6008ea8e1ea97d86fa9bdb2618d64)(onnxruntime-web@1.31.0-dev.20260914-8d85527a0)
       '@mlc-ai/web-llm':
         specifier: ^0.2.89
         version: 0.2.89
@@ -2047,7 +2050,7 @@ snapshots:
 
   '@ls-lint/ls-lint@2.3.2': {}
 
-  '@mintplex-labs/piper-tts-web@1.0.5(onnxruntime-web@1.31.0-dev.20260914-8d85527a0)':
+  '@mintplex-labs/piper-tts-web@1.0.5(patch_hash=1aa295103337d38355177be0882a915c63c6008ea8e1ea97d86fa9bdb2618d64)(onnxruntime-web@1.31.0-dev.20260914-8d85527a0)':
     dependencies:
       onnxruntime-web: 1.31.0-dev.20260914-8d85527a0
 

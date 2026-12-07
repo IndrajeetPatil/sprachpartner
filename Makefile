@@ -55,6 +55,23 @@ file-naming: node_modules ## File-name conventions (ls-lint)
 .PHONY: ci
 ci: lint file-naming test build ## Every static gate, unit tests, and the build
 
+.PHONY: audit
+audit: node_modules models-audit ## Known npm vulnerabilities, then the model audit
+	$(VP) pm audit
+
+.PHONY: models-audit
+models-audit: node_modules ## Hugging Face scans, licence, and popularity of each pinned model
+	node scripts/checkModels.ts
+
+.PHONY: update-deps
+update-deps: ## Update npm packages and prek hooks (model pins: see src/lib/models.ts)
+	$(VP) update
+	prek update
+
+.PHONY: clean
+clean: ## Remove build output, coverage, and test reports
+	rm -rf dist coverage playwright-report test-results .rumdl_cache
+
 .PHONY: hooks-install
 hooks-install: ## Install the prek Git hooks
 	prek install

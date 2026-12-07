@@ -1,7 +1,12 @@
 // Messages between the page and the speech-recognition worker.
 
 type AsrRequest =
-  | { type: "load"; model: string; encoder: "fp32" | "fp16" }
+  | {
+      type: "load";
+      model: string;
+      revision: string;
+      encoder: "fp32" | "fp16";
+    }
   | { type: "transcribe"; id: number; audio: Float32Array };
 
 type AsrResponse =

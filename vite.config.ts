@@ -55,6 +55,7 @@ export default defineConfig({
         "src/lib/schemas.ts",
         "src/lib/transcript.ts",
         "src/lib/sentences.ts",
+        "src/lib/llmConfig.ts",
       ],
       thresholds: {
         statements: 100,

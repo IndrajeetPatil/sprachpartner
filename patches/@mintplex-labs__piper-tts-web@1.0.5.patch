@@ -1,0 +1,26 @@
+diff --git a/dist/fixtures.d.ts b/dist/fixtures.d.ts
+index 7024276715bea11d2b3cc84f4c358be55ca554bb..dcd88240527c85241c18c61d9844c08372ae1358 100644
+--- a/dist/fixtures.d.ts
++++ b/dist/fixtures.d.ts
+@@ -3,7 +3,7 @@ import { VoiceId } from './types';
+ /**
+  * Location of the ml models
+  */
+-export declare const HF_BASE = "https://huggingface.co/diffusionstudio/piper-voices/resolve/main";
++export declare const HF_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/7e394cbe8861b97c4b4bccbae60f2ce57dcd916f";
+ /**
+  * Inference runtime libary base path
+  */
+diff --git a/dist/piper-tts-web.js b/dist/piper-tts-web.js
+index 250fa0133830669eb6c0c215ae494cb9eb7db4bf..a533222ff63824efe047c06d44f74169ffdadc8a 100644
+--- a/dist/piper-tts-web.js
++++ b/dist/piper-tts-web.js
+@@ -10,7 +10,7 @@ var __privateAdd = (obj, member, value) => member.has(obj) ? __typeError("Cannot
+ var __privateSet = (obj, member, value, setter) => (__accessCheck(obj, member, "write to private field"), setter ? setter.call(obj, value) : member.set(obj, value), value);
+ var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "access private method"), method);
+ var _createPiperPhonemize, _modelConfig, _ort, _ortSession, _progressCallback, _wasmPaths, _logger, _TtsSession_instances, predictChunk_fn;
+-const HF_BASE = "https://huggingface.co/diffusionstudio/piper-voices/resolve/main";
++const HF_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/7e394cbe8861b97c4b4bccbae60f2ce57dcd916f";
+ const ONNX_BASE = "https://cdnjs.cloudflare.com/ajax/libs/onnxruntime-web/1.18.0/";
+ const WASM_BASE = "https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize";
+ const PATH_MAP = {
