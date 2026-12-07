@@ -10,33 +10,32 @@ red, corrections in green, likely mispronunciations underlined.
 > and storage all live in the browser; nothing you say or type is sent
 > anywhere. The only network traffic is the one-off model download.
 
+**Try it:** <https://www.indrapatil.com/sprachpartner/>
+
 ## How it works
 
-```mermaid
-flowchart LR
-  mic[Microphone] --> rec[Audio worklet<br/>16 kHz resample]
-  rec --> asr[Whisper<br/>Transformers.js, WebGPU]
-  asr --> text[Transcript]
-  keys[Keyboard] --> text
-  text --> check[Correction call<br/>JSON schema]
-  text --> reply[Tutor reply<br/>streamed]
-  check --> diff[Word diff<br/>struck / added]
-  subgraph llm [WebLLM worker, WebGPU]
-    check
-    reply
-  end
-  diff --> idb[(IndexedDB)]
-  reply --> idb
-```
+![Microphone audio flows through an audio worklet and Whisper into a transcript, then to the tutor model on WebGPU, which replies first through the Piper voice and checks the sentence in the background to show inline corrections. Conversations live in IndexedDB and model files in Cache Storage and OPFS, downloaded once from Hugging Face after consent; nothing leaves the browser.](docs/images/architecture.webp)
 
 | Part | Choice | Why |
 | --- | --- | --- |
 | Language model | [WebLLM](https://github.com/mlc-ai/web-llm) on WebGPU, default Gemma 4 E2B | Fastest in-browser inference; Gemma, Ministral, and Qwen handle everyday German well |
 | Speech recognition | Whisper through [Transformers.js](https://github.com/huggingface/transformers.js) | Runs locally; the browser's Web Speech API sends audio to a server in Chrome |
-| Corrections | A separate JSON-schema call, then a word-level diff | Small models converse better when not also emitting JSON; the diff is deterministic |
+| Voice | [Piper](https://github.com/rhasspy/piper) with the Thorsten (high) German voice, in a worker | Natural speech without a network voice; on-device system voices are the fallback |
+| Corrections | A separate call after the reply, then a word-level diff | Small models converse better when not also correcting; the diff is deterministic |
 | Pronunciation | The model flags real words that make no sense in context but sound like one that fits (*Kirche* for *Küche*) | Whisper hears words, not phonemes, so this catches the mispronunciations that change meaning |
 | Storage | IndexedDB | Conversations, collected corrections, and settings stay in this browser |
-| Read-aloud | `speechSynthesis`, on-device voices only | Network voices would send text away |
+
+### One turn
+
+The GPU runs one model call at a time, so the reply always goes first and
+the correction check queues behind it. The voice starts speaking the first
+sentence while the rest of the reply is still streaming.
+
+![Timeline of one turn: you speak or type, see the live transcript, and send; the GPU queue streams the tutor reply and then runs the correction check; the voice worker synthesises the reply sentence by sentence and plays it.](docs/images/turn-lifecycle.webp)
+
+### Tech stack
+
+![The tech stack in four bands: interface (React, Tailwind CSS, TypeScript, and Zod), on-device AI (WebLLM with Gemma 4 E2B, Transformers.js with Whisper, Piper TTS with the Thorsten voice, ONNX Runtime Web, and WebGPU), browser storage (IndexedDB, Cache Storage, and the Origin Private File System), and tooling and hosting (Vite+, pnpm, Playwright, GitHub Actions, and GitHub Pages).](docs/images/tech-stack.webp)
 
 Pyodide was considered and rejected: running a language model through
 Python compiled to WebAssembly is far slower than WebGPU.
@@ -47,7 +46,7 @@ Python compiled to WebAssembly is far slower than WebGPU.
   Firefox's WebGPU support is still partial.
 
 - Roughly 4 GB of free GPU memory for the default model (Apple silicon Macs
-  and most discrete GPUs). The first conversation downloads about 3.8 GB,
+  and most discrete GPUs). The first conversation downloads about 3.5 GB,
   which the browser then caches.
 
 ## Model storage
@@ -55,7 +54,7 @@ Python compiled to WebAssembly is far slower than WebGPU.
 | Question | Answer |
 | --- | --- |
 | When are models downloaded? | Only after you confirm on the first conversation, which shows each model's size |
-| Where are they kept? | In the browser's Cache Storage for this site, inside the browser profile; other browsers, profiles, and site addresses keep their own copies |
+| Where are they kept? | In the browser's Cache Storage and Origin Private File System for this site, inside the browser profile; other browsers, profiles, and site addresses keep their own copies |
 | Can the browser remove them? | Accepting a download asks for persistent storage; if the browser declines, it may evict the models when the disk runs low, and the app asks again before redownloading |
 | How do I delete them? | On the home screen under *Downloaded models*, or by clearing the site's data |
 
