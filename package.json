@@ -16,7 +16,7 @@
     "@huggingface/transformers": "^4.3.2",
     "@mintplex-labs/piper-tts-web": "1.0.5",
     "@mlc-ai/web-llm": "^0.2.89",
-    "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
+    "onnxruntime-web": "1.31.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7"
