@@ -1,8 +1,8 @@
-// Prompts for the tutor and parsers for its structured output. The tutor's
+// Prompts for the tutor and the parser for its corrections. The tutor's
 // replies and the corrections come from separate calls: small models hold a
-// conversation better when they are not also producing JSON.
-import { feedbackSchema } from "./schemas.ts";
-import type { Feedback, Level, Message } from "./schemas.ts";
+// conversation better when they are not also correcting.
+import { CORRECTION_TYPES, correctionTypeSchema } from "./schemas.ts";
+import type { Correction, Feedback, Level, Message } from "./schemas.ts";
 
 interface ChatTurn {
   role: "system" | "user" | "assistant";
@@ -74,46 +74,22 @@ function replyMessages(
   ];
 }
 
-const FEEDBACK_EXAMPLE = JSON.stringify({
-  corrected: "Gestern bin ich mit meiner Freundin ins Kino gegangen.",
-  corrections: [
-    {
-      wrong: "habe",
-      right: "bin",
-      type: "grammar",
-      explanation: "Verbs of motion like 'gehen' form the Perfekt with 'sein'.",
-    },
-    {
-      wrong: "meine",
-      right: "meiner",
-      type: "grammar",
-      explanation: "'mit' takes the dative: 'mit meiner Freundin'.",
-    },
-    {
-      wrong: "in das Kino",
-      right: "ins Kino",
-      type: "vocabulary",
-      explanation: "'in das' is normally contracted to 'ins'.",
-    },
-  ],
-});
-
-const VOICE_RULES = [
-  "The sentence was transcribed from the learner's speech by speech recognition, so:",
-  "- Ignore punctuation and capitalisation entirely.",
-  "- If a word is a real German word that makes no sense in context but sounds like a word that fits (for example 'Kirche' where 'Küche' fits, or 'Schiff' where 'schief' fits), the learner probably mispronounced it: correct it with type \"pronunciation\" and explain which sound to fix.",
-].join("\n");
+const VOICE_RULES =
+  "It came from speech recognition: ignore punctuation and capitalisation. A real word that makes no sense where a similar-sounding word fits (Kirche for Küche, Schiff for schief) is a pronunciation mistake.";
 
 const TYPED_RULES =
-  'The sentence was typed. Flag misspellings and wrongly capitalised nouns as type "spelling". Ignore missing final punctuation.';
+  "It was typed: flag misspellings and lowercase nouns as spelling. Ignore missing final punctuation.";
 
 /**
- * Messages asking the model to check one learner sentence.
+ * Messages asking the model to check one learner sentence. The reply is a
+ * few plain lines rather than JSON: the model decodes only a handful of
+ * tokens per second, so every token of JSON syntax and every repeated
+ * correct word costs the learner time.
  * @param learnerText - What the learner said or typed.
  * @param tutorText - The tutor's previous message, for context.
  * @param source - Whether the text came from speech or the keyboard.
  * @param level - Learner level.
- * @returns Messages for a JSON-mode completion.
+ * @returns Messages for a plain completion, read by {@link parseFeedback}.
  */
 function feedbackMessages(
   learnerText: string,
@@ -122,70 +98,102 @@ function feedbackMessages(
   level: Level,
 ): ChatTurn[] {
   const system = [
-    `You are a meticulous German teacher checking what a ${level} learner said in a conversation.`,
-    "Return JSON with two fields:",
-    "- \"corrected\": the learner's sentence with the smallest changes that make it correct, natural German. Keep the learner's words, word choice, and meaning wherever they are already correct. If nothing is wrong, repeat the sentence unchanged.",
-    '- "corrections": one entry per mistake, with "wrong" (the exact words the learner used), "right" (the replacement), "type" (grammar, vocabulary, pronunciation, spelling, or word-order), and "explanation" (one short sentence in English). Use an empty list when nothing is wrong.',
-    'Only flag real mistakes, never stylistic preferences. Use "vocabulary" when a word is wrong, unidiomatic, or English.',
+    `You correct a ${level} German learner's sentence. Flag only real mistakes, never style.`,
     source === "voice" ? VOICE_RULES : TYPED_RULES,
-    "Example for 'Gestern habe ich mit meine Freundin in das Kino gegangen':",
-    FEEDBACK_EXAMPLE,
+    "If the sentence is correct, reply exactly: OK",
+    "Otherwise reply with the minimally corrected sentence on the first line, then one line per mistake:",
+    "wrong -> right | type | reason in at most ten English words",
+    `type is one of: ${CORRECTION_TYPES.join(", ")}.`,
+    "Example input: Gestern ich habe mit meine Freundin Pizza gegessen",
+    "Example reply:",
+    "Gestern habe ich mit meiner Freundin Pizza gegessen.",
+    "ich habe -> habe ich | word-order | The verb comes second in a main clause.",
+    "meine -> meiner | grammar | 'mit' takes the dative.",
   ].join("\n");
-  const context =
-    tutorText === "" ? "" : `The tutor had just asked: "${tutorText}"\n`;
+  const context = tutorText === "" ? "" : `Tutor asked: ${tutorText}\n`;
   return [
     { role: "system", content: system },
-    {
-      role: "user",
-      content: `${context}Learner's sentence: "${learnerText}"\nReply with the JSON object only, no other text.`,
-    },
+    { role: "user", content: `${context}Learner: ${learnerText}` },
   ];
 }
 
 /**
- * The JSON object in a model reply, ignoring code fences or chatter around it.
- * @param raw - Model output.
- * @returns The text from the first "{" to the last "}", or null.
+ * Lower-cased words without punctuation, for comparing sentences and
+ * finding a correction's words in what the learner said.
+ * @param text - Any text.
+ * @returns Words joined by single spaces.
  */
-function jsonObject(raw: string): string | null {
-  const start = raw.indexOf("{");
-  const end = raw.lastIndexOf("}");
-  return start === -1 || end <= start ? null : raw.slice(start, end + 1);
+function plain(text: string): string {
+  return text
+    .toLowerCase()
+    .replaceAll(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/u)
+    .filter((word) => word !== "")
+    .join(" ");
 }
 
 /**
- * Parses and cleans the model's feedback. Model output is untrusted, so this
- * never throws: unusable output returns null, which the app shows as
- * "not checked" rather than as a correct sentence.
+ * One "wrong -> right | type | reason" line.
+ * @param line - A line of model output.
+ * @param original - The learner's sentence.
+ * @returns The correction, or null when the line is malformed, a no-op, or
+ *   names words the learner never used.
+ */
+function correctionLine(line: string, original: string): Correction | null {
+  const [wrongPart = "", rest = ""] = line.split("->", 2);
+  const [right = "", rawType = "", ...reason] = rest.split("|");
+  const type = correctionTypeSchema.safeParse(rawType.trim().toLowerCase());
+  const wrong = wrongPart.trim();
+  const fixed = right.trim();
+  const usable =
+    type.success &&
+    wrong !== "" &&
+    fixed !== "" &&
+    wrong !== fixed &&
+    ` ${plain(original)} `.includes(` ${plain(wrong)} `);
+  return usable
+    ? {
+        wrong,
+        right: fixed,
+        type: type.data,
+        explanation: reason.join("|").trim(),
+      }
+    : null;
+}
+
+/**
+ * Reads the model's corrections. Model output is untrusted, so this never
+ * throws: unusable output returns null, which the app shows as "not
+ * checked" rather than as a correct sentence. Corrections of words the
+ * learner never said, and no-op corrections, are dropped.
  * @param raw - The model's reply.
- * @param original - The learner's sentence, used when no correction is given.
+ * @param original - The learner's sentence.
  * @returns Validated feedback, or null.
  */
 function parseFeedback(raw: string, original: string): Feedback | null {
-  const json = jsonObject(raw);
-  if (json === null) {
+  const lines = raw
+    .replaceAll(/```[a-z]*/gu, "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+  const [first] = lines;
+  if (first === undefined) {
     return null;
   }
-  let data: unknown = null;
-  try {
-    data = JSON.parse(json);
-  } catch {
+  if (/^ok\b/iu.test(first)) {
+    return { corrected: original, corrections: [] };
+  }
+  const corrected = first.includes("->") ? "" : first;
+  const corrections = lines
+    .filter((line) => line.includes("->"))
+    .map((line) => correctionLine(line, original))
+    .filter((correction) => correction !== null);
+  if (corrected === "") {
     return null;
   }
-  const parsed = feedbackSchema.safeParse(data);
-  if (!parsed.success) {
-    return null;
-  }
-  const corrections = parsed.data.corrections.filter(
-    (correction) =>
-      correction.wrong.trim() !== correction.right.trim() &&
-      correction.right.trim() !== "",
-  );
-  const corrected = parsed.data.corrected.trim();
-  return {
-    corrected: corrected === "" ? original : corrected,
-    corrections,
-  };
+  return plain(corrected) === plain(original) && corrections.length === 0
+    ? { corrected: original, corrections: [] }
+    : { corrected, corrections };
 }
 
 /**

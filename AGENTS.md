@@ -28,8 +28,9 @@ floors only rise.
 - Model output is untrusted: `parseFeedback` must never throw, and malformed
   output degrades to "not checked", never to "correct".
 
-- The tutor's reply and the correction check are separate calls; keep JSON
-  mode out of the conversational reply.
+- The tutor's reply and the correction check are separate calls, and the
+  reply always runs first. The check answers in plain lines, not JSON:
+  decoding is slow, so every output token counts.
 
 - The build stays static and base-path aware: no absolute `/…` URLs (use
   `import.meta.env.BASE_URL`), hash routes only.
