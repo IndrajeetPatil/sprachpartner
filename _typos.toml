@@ -7,6 +7,8 @@ locale = "en-gb"
 extend-exclude = [
   "pnpm-lock.yaml",
   "coverage/",
+  # Patches must match upstream files byte for byte.
+  "patches/",
   # German practice content: prompts, topics, and test fixtures.
   "src/lib/prompts.ts",
   "src/lib/topics.ts",
