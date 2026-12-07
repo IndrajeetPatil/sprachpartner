@@ -83,6 +83,7 @@ export {
   LEVELS,
   CORRECTION_TYPES,
   levelSchema,
+  correctionTypeSchema,
   correctionSchema,
   feedbackSchema,
   messageSchema,

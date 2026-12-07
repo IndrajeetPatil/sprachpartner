@@ -64,61 +64,87 @@ describe("feedbackMessages", () => {
       "voice",
       "B1",
     );
-    expect(system?.content).toContain("pronunciation");
-    expect(system?.content).toContain("Ignore punctuation");
-    expect(user?.content).toContain('"Was machst du?"');
-    expect(user?.content).toContain('"Ich koche"');
+    expect(system?.content).toContain("pronunciation mistake");
+    expect(system?.content).toContain("ignore punctuation");
+    expect(user?.content).toBe(
+      "Tutor asked: Was machst du?\nLearner: Ich koche",
+    );
   });
 
   test("uses spelling rules for typed input", () => {
     const [system, user] = feedbackMessages("ich koche", "", "typed", "A2");
-    expect(system?.content).toContain('"spelling"');
-    expect(user?.content).not.toContain("tutor had just asked");
+    expect(system?.content).toContain("lowercase nouns as spelling");
+    expect(system?.content).toContain("A2");
+    expect(user?.content).toBe("Learner: ich koche");
   });
 });
 
 describe("parseFeedback", () => {
-  test("accepts valid feedback and drops no-op corrections", () => {
-    const raw = JSON.stringify({
-      corrected: " Ich bin gegangen. ",
+  test("reads the corrected sentence and one correction per line", () => {
+    const raw = [
+      "Gestern habe ich mit meinen Freunden gespielt.",
+      "ich habe -> habe ich | word-order | Verb second.",
+      "meine -> meinen | Grammar | 'mit' takes the dative | always",
+    ].join("\n");
+    expect(
+      parseFeedback(raw, "Gestern ich habe mit meine Freunde gespielt"),
+    ).toStrictEqual({
+      corrected: "Gestern habe ich mit meinen Freunden gespielt.",
       corrections: [
-        { wrong: "habe", right: "bin", type: "grammar", explanation: "sein" },
         {
-          wrong: "gegangen",
-          right: "gegangen",
-          type: "grammar",
-          explanation: "",
+          wrong: "ich habe",
+          right: "habe ich",
+          type: "word-order",
+          explanation: "Verb second.",
         },
-        { wrong: "x", right: " ", type: "spelling", explanation: "" },
-      ],
-    });
-    expect(parseFeedback(raw, "Ich habe gegangen")).toStrictEqual({
-      corrected: "Ich bin gegangen.",
-      corrections: [
-        { wrong: "habe", right: "bin", type: "grammar", explanation: "sein" },
+        {
+          wrong: "meine",
+          right: "meinen",
+          type: "grammar",
+          explanation: "'mit' takes the dative | always",
+        },
       ],
     });
   });
 
-  test("returns null for unusable output instead of claiming no mistakes", () => {
-    expect(parseFeedback("not json", "Hallo")).toBeNull();
-    expect(parseFeedback("{ broken }", "Hallo")).toBeNull();
-    expect(parseFeedback('{"corrected": 3}', "Hallo")).toBeNull();
-  });
-
-  test("reads JSON wrapped in code fences or chatter", () => {
-    const raw =
-      'Here you go:\n```json\n{"corrected": "Hallo!", "corrections": []}\n```';
-    expect(parseFeedback(raw, "Hallo")).toStrictEqual({
-      corrected: "Hallo!",
+  test("treats OK as a correct sentence", () => {
+    expect(parseFeedback("OK.", "Hallo")).toStrictEqual({
+      corrected: "Hallo",
       corrections: [],
     });
   });
 
-  test("keeps the original when the correction is empty", () => {
+  test("drops no-op, unknown-type, and invented corrections", () => {
+    const raw = [
+      "```",
+      "Ich habe Kopfschmerzen.",
+      "Kopfschmerzen -> Kopfschmerzen | spelling | fine",
+      "schmerzen -> Schmerzen | spelling | Nouns are capitalised.",
+      "habe -> hab | style | casual",
+      "-> habe | grammar | empty",
+      "```",
+    ].join("\n");
+    expect(parseFeedback(raw, "Ich habe Kopfschmerzen")).toStrictEqual({
+      corrected: "Ich habe Kopfschmerzen",
+      corrections: [],
+    });
+  });
+
+  test("keeps a changed sentence even when no correction line survives", () => {
     expect(
-      parseFeedback('{"corrected": "", "corrections": []}', "Hallo")?.corrected,
-    ).toBe("Hallo");
+      parseFeedback("Ich bin gegangen.", "Ich habe gegangen"),
+    ).toStrictEqual({
+      corrected: "Ich bin gegangen.",
+      corrections: [],
+    });
+  });
+
+  test("returns null for unusable output instead of claiming no mistakes", () => {
+    expect(parseFeedback("", "Hallo")).toBeNull();
+    expect(parseFeedback("```\n```", "Hallo")).toBeNull();
+    expect(
+      parseFeedback("hallo -> Hallo | spelling | Capital.", "hallo"),
+    ).toBeNull();
   });
 });
 

@@ -196,9 +196,10 @@ function stripThinking(text: string): string {
 /**
  * A non-streamed, deterministic completion; callers run it through
  * {@link exclusive}. No schema-constrained decoding: compiling a JSON grammar
- * for a large vocabulary can stall the first request for over a minute, so
- * the prompt asks for JSON and {@link parseFeedback} reads it leniently.
+ * for a large vocabulary can stall the first request for over a minute, and
+ * plain lines need far fewer tokens than JSON.
  * @param messages - Chat turns.
+ * @param queuedAt - When the call was requested, for the timing log.
  * @returns The model's text.
  */
 async function complete(
@@ -210,7 +211,7 @@ async function complete(
     messages,
     stream: false,
     temperature: 0,
-    max_tokens: 400,
+    max_tokens: 200,
     ...extraBody(),
   });
   logTiming("check", queuedAt, startedAt, reply.usage);
