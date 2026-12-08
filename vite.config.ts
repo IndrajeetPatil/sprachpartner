@@ -39,6 +39,9 @@ export default defineConfig({
   test: {
     include: ["src/**/*.test.ts"],
     reporters: isCI ? ["dot", "github-actions"] : ["default"],
+    // `vitest doctor` recommends worker threads for this suite. Isolation stays
+    // on, so module state still cannot leak between files.
+    pool: "threads",
     restoreMocks: true,
     unstubGlobals: true,
     sequence: { shuffle: true },
