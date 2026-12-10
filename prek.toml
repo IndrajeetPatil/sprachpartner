@@ -4,17 +4,81 @@ default_stages = ["pre-commit"]
 
 [update]
 freeze = true
-cooldown_days = 0
 
 [[repos]]
-repo = "https://github.com/rvben/rumdl-pre-commit"
-rev = "10e90d8bc9f1e08f45b243a79d7340e6d8df4020" # frozen: v0.3.11
-hooks = [{ id = "rumdl-check" }]
+repo = "meta"
+
+[[repos.hooks]]
+id = "check-useless-excludes"
 
 [[repos]]
-repo = "https://github.com/crate-ci/typos"
-rev = "530a344fe896d73d3051f14d9985d10463c95fba" # frozen: v1.53.0
-hooks = [{ id = "typos" }]
+repo = "builtin"
+
+[[repos.hooks]]
+id = "trailing-whitespace"
+
+[[repos.hooks]]
+id = "end-of-file-fixer"
+
+[[repos.hooks]]
+id = "check-yaml"
+args = ["--allow-multiple-documents"]
+
+[[repos.hooks]]
+id = "check-toml"
+
+# tsconfig files are JSONC.
+[[repos.hooks]]
+id = "check-json"
+exclude = "(^|/)tsconfig(\\.[a-z]+)?\\.json$"
+
+[[repos.hooks]]
+id = "check-jsonc"
+files = "(^|/)tsconfig(\\.[a-z]+)?\\.json$"
+types = ["json"]
+
+[[repos.hooks]]
+id = "check-merge-conflict"
+
+[[repos.hooks]]
+id = "check-case-conflict"
+
+[[repos.hooks]]
+id = "check-shebang-scripts-are-executable"
+
+[[repos.hooks]]
+id = "check-executables-have-shebangs"
+
+[[repos.hooks]]
+id = "check-symlinks"
+
+[[repos.hooks]]
+id = "destroyed-symlinks"
+
+[[repos.hooks]]
+id = "check-illegal-windows-names"
+
+[[repos.hooks]]
+id = "mixed-line-ending"
+
+[[repos.hooks]]
+id = "fix-byte-order-marker"
+
+[[repos.hooks]]
+id = "check-added-large-files"
+args = ["--enforce-all"]
+
+[[repos.hooks]]
+id = "detect-private-key"
+
+[[repos.hooks]]
+id = "check-vcs-permalinks"
+
+[[repos.hooks]]
+id = "forbid-new-submodules"
+
+[[repos.hooks]]
+id = "no-commit-to-branch"
 
 [[repos]]
 repo = "https://github.com/compilerla/conventional-pre-commit"
@@ -24,6 +88,43 @@ rev = "33b50eb042bee26eac0ee96ad84aa9c1b4dccdd8" # frozen: v4.5.0
 id = "conventional-pre-commit"
 stages = ["commit-msg"]
 args = ["--strict", "--verbose"]
+
+[[repos]]
+repo = "https://github.com/crate-ci/typos"
+rev = "530a344fe896d73d3051f14d9985d10463c95fba" # frozen: v1.53.0
+
+[[repos.hooks]]
+id = "typos"
+args = ["--force-exclude"]
+
+[[repos]]
+repo = "https://github.com/rvben/rumdl-pre-commit"
+rev = "0bed07a4161aeba394138efd3aa7ff0eb1e21e99" # frozen: v0.4.1
+
+[[repos.hooks]]
+id = "rumdl-check"
+
+[[repos]]
+repo = "https://github.com/gitleaks/gitleaks"
+rev = "83d9cd684c87d95d656c1458ef04895a7f1cbd8e" # frozen: v8.30.1
+
+[[repos.hooks]]
+id = "gitleaks"
+
+[[repos]]
+repo = "https://github.com/rhysd/actionlint"
+rev = "914e7df21a07ef503a81201c76d2b11c789d3fca" # frozen: v1.7.12
+
+[[repos.hooks]]
+id = "actionlint"
+
+[[repos]]
+repo = "https://github.com/zizmorcore/zizmor-pre-commit"
+rev = "c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8" # frozen: v1.33.1
+
+[[repos.hooks]]
+id = "zizmor"
+args = ["--pedantic"]
 
 [[repos]]
 repo = "local"
@@ -56,19 +157,3 @@ entry = "make test"
 pass_filenames = false
 always_run = true
 stages = ["pre-push"]
-
-[[repos]]
-repo = "builtin"
-hooks = [
-  { id = "trailing-whitespace" },
-  { id = "end-of-file-fixer" },
-  { id = "check-yaml", args = ["--allow-multiple-documents"] },
-  { id = "check-toml" },
-  { id = "check-json", exclude = "^tsconfig(\\.\\w+)?\\.json$" },
-  { id = "check-merge-conflict" },
-  { id = "check-case-conflict" },
-  { id = "check-added-large-files", args = ["--maxkb=1024"] },
-  { id = "detect-private-key" },
-  { id = "mixed-line-ending" },
-  { id = "no-commit-to-branch", args = ["--branch=main"] },
-]
