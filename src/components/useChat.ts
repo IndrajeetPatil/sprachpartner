@@ -16,6 +16,7 @@ import type {
   VocabEntry,
 } from "../lib/schemas.ts";
 import { prefetchSpeech, speak } from "../lib/speech.ts";
+import { useLatest } from "./useLatest.ts";
 
 type Voice = "natural" | "system" | null;
 type Update = (
@@ -214,20 +215,6 @@ function tutorMessage(text: string): Message {
     throw new Error("The tutor returned an empty reply.");
   }
   return { id: newId(), role: "tutor", text, at: Date.now() };
-}
-
-/**
- * A ref that always holds the latest value, for callbacks that must not
- * re-create when it changes.
- * @param value - The value.
- * @returns The ref.
- */
-function useLatest<T>(value: T): RefObject<T> {
-  const ref = useRef(value);
-  useEffect(() => {
-    ref.current = value;
-  });
-  return ref;
 }
 
 /**

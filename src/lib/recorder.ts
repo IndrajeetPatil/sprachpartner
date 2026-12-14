@@ -65,8 +65,6 @@ class Recorder {
    * Stops recording and releases the microphone.
    * @returns All audio at 16 kHz.
    */
-  // useRecorder calls this through a React ref, which fallow cannot trace.
-  // fallow-ignore-next-line unused-class-member
   async stop(): Promise<Float32Array> {
     const rate = this.context?.sampleRate ?? WHISPER_RATE;
     releaseMicrophone(this.stream);
