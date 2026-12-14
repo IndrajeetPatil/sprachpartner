@@ -73,13 +73,15 @@ Install the [Vite+](https://viteplus.dev) CLI, then:
 | `make test-e2e` | Playwright smoke tests (no model downloads) |
 | `make lighthouse` | Five mobile audits of the Pages build, with median score gates |
 | `make link-check` | Check links and anchors in Markdown docs, as CI does |
-| `make security` | Secret, workflow, and npm dependency checks |
+| `make security` | Secret, workflow, actions lockfile, and npm dependency checks |
+| `make actions-lock` | Regenerate and verify `.github/workflows/actions.lock` |
+| `make actions-lock-verify` | Verify `.github/workflows/actions.lock` without modifying it |
 | `make audit` | Known npm vulnerabilities and the model audit |
 | `make models-audit` | Hugging Face security scans, licence, and popularity of each pinned model |
 | `make update-deps` | Update npm packages and prek hooks |
 | `make hooks-install` | Install the pinned prek pre-commit, pre-push, and commit-msg hooks |
 | `make hooks` | Run every pre-commit hook on all files |
-| `make hooks-push` | Run type checks and unit tests before pushing |
+| `make hooks-push` | Run type checks, unit tests, and lockfile verification before pushing |
 
 The tooling policy follows [Einbürgerungstest](https://github.com/IndrajeetPatil/einbuergerungstest),
 with app-specific model/runtime settings, coverage floors, CSS measurements,
