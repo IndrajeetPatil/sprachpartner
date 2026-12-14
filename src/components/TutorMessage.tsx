@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import type { Message } from "../lib/schemas.ts";
 import { speak } from "../lib/speech.ts";
 import { Icon } from "./Icon.tsx";
+import type { Translation as Progress } from "./useChat.ts";
 
 /**
  * Whether the message has neither a translation nor one under way.
@@ -12,9 +13,12 @@ import { Icon } from "./Icon.tsx";
  */
 function isUntranslated(
   message: Message,
-  translating: string | undefined,
+  translating: Progress | undefined,
 ): boolean {
-  return message.translation === undefined && translating === undefined;
+  return (
+    message.translation === undefined &&
+    (translating === undefined || translating.phase === "failed")
+  );
 }
 
 /**
@@ -25,7 +29,7 @@ function isUntranslated(
  */
 function translationText(
   message: Message,
-  translating: string | undefined,
+  translating: Progress | undefined,
 ): string | null {
   if (message.translation !== undefined) {
     return message.translation;
@@ -33,7 +37,16 @@ function translationText(
   if (translating === undefined) {
     return null;
   }
-  return translating === "" ? "Übersetze… · Translating…" : translating;
+  return translationProgress(translating);
+}
+
+function translationProgress(translating: Progress): string {
+  if (translating.phase === "failed")
+    return "Translation failed. Try translating again.";
+  if (translating.phase === "queued") return "Translation queued…";
+  return translating.text === ""
+    ? "Übersetze… · Translating…"
+    : translating.text;
 }
 
 /**
@@ -42,7 +55,7 @@ function translationText(
  * @returns The line, or null.
  */
 function Translation(
-  props: Readonly<{ message: Message; translating: string | undefined }>,
+  props: Readonly<{ message: Message; translating: Progress | undefined }>,
 ): ReactElement | null {
   const text = translationText(props.message, props.translating);
   if (text === null) {
@@ -53,7 +66,9 @@ function Translation(
       lang="en"
       className="mt-1 italic text-muted"
       aria-live="polite"
-      aria-busy={props.translating !== undefined}
+      aria-busy={
+        props.translating?.phase === "running" && props.translating.text !== ""
+      }
     >
       {text}
     </p>
@@ -70,7 +85,7 @@ function TutorMessage(
     message: Message;
     canTranslate: boolean;
     /** Translation streaming in; undefined when none is running. */
-    translating: string | undefined;
+    translating: Progress | undefined;
     canSpeak: boolean;
     naturalVoice: boolean;
     onTranslate: (id: string) => void;

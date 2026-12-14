@@ -19,7 +19,7 @@ import { TutorMessage } from "./TutorMessage.tsx";
 import { useChat, useConversation } from "./useChat.ts";
 import { useDownloadPlan } from "./useDownloadPlan.ts";
 import { useModels } from "./useModels.ts";
-import type { ModelState } from "./useModels.ts";
+import { WaitTime } from "./WaitTime.tsx";
 
 type Chat = ReturnType<typeof useChat>;
 type Plan = ReturnType<typeof useDownloadPlan>;
@@ -135,24 +135,6 @@ function ChatHeader(
 }
 
 /**
- * Each model's status, shown once the model before it is ready, since the
- * models load one after another.
- * @param accepted - Whether the learner accepted the downloads.
- * @param models - Model states.
- * @returns Label and state of each model to show.
- */
-function statusRows(accepted: boolean, models: Models): [string, ModelState][] {
-  const rows: [string, ModelState, boolean][] = [
-    ["Tutor model", models.llm, accepted],
-    ["Speech recogniser", models.asr, models.llm.status === "ready"],
-    ["Tutor's voice", models.voice, models.asr.status === "ready"],
-  ];
-  return rows
-    .filter(([, , shown]) => shown)
-    .map(([label, state]) => [label, state]);
-}
-
-/**
  * Download consent and model loading progress.
  * @param props - Download plan and model states.
  * @returns The panel.
@@ -160,22 +142,40 @@ function statusRows(accepted: boolean, models: Models): [string, ModelState][] {
 function ModelPanel(
   props: Readonly<{ plan: Plan; models: Models }>,
 ): ReactElement {
-  const { plan } = props;
+  const { plan, models } = props;
+  if (plan.downloads === null) {
+    return (
+      <output className="text-sm text-muted">
+        Checking which models are saved on this device…
+      </output>
+    );
+  }
+  if (!plan.accepted) {
+    return (
+      <DownloadConsent
+        downloads={plan.downloads}
+        onAccept={plan.accept}
+      />
+    );
+  }
+  if (models.llm.status !== "ready") {
+    return (
+      <ModelStatus
+        label="Tutor model"
+        state={models.llm}
+      />
+    );
+  }
   return (
     <div className="space-y-3">
-      {plan.downloads === null || plan.accepted ? null : (
-        <DownloadConsent
-          downloads={plan.downloads}
-          onAccept={plan.accept}
-        />
-      )}
-      {statusRows(plan.accepted, props.models).map(([label, state]) => (
-        <ModelStatus
-          key={label}
-          label={label}
-          state={state}
-        />
-      ))}
+      <ModelStatus
+        label="Speech recogniser"
+        state={models.asr}
+      />
+      <ModelStatus
+        label="Tutor's voice"
+        state={models.voice}
+      />
     </div>
   );
 }
@@ -185,14 +185,28 @@ function ModelPanel(
  * @param props - The text so far.
  * @returns The draft message.
  */
-function ReplyDraft(props: Readonly<{ draft: string }>): ReactElement {
+function ReplyDraft(
+  props: Readonly<{ draft: string; queued: boolean }>,
+): ReactElement {
+  if (props.draft === "") {
+    return (
+      <li className="text-sm text-muted">
+        <output>
+          {props.queued
+            ? "Reply queued. The tutor is finishing another task…"
+            : "The tutor is preparing a reply…"}
+        </output>
+        <WaitTime key={String(props.queued)} />
+      </li>
+    );
+  }
   return (
     <li
       className="w-full max-w-[85%]"
       aria-live="polite"
     >
       <p className="font-serif text-xl leading-relaxed text-muted">
-        {props.draft === "" ? "…" : props.draft}
+        {props.draft}
       </p>
     </li>
   );
@@ -212,6 +226,7 @@ function MessageList(
   }>,
 ): ReactElement {
   const { chat, natural } = props;
+  const speechAvailable = canSpeak(natural);
   return (
     <ol
       className="flex flex-1 flex-col gap-6 py-6"
@@ -222,7 +237,7 @@ function MessageList(
           <TutorMessage
             key={message.id}
             message={message}
-            canSpeak={canSpeak(natural)}
+            canSpeak={speechAvailable}
             naturalVoice={natural}
             canTranslate={props.ready}
             translating={chat.translating[message.id]}
@@ -232,68 +247,73 @@ function MessageList(
           <LearnerMessage
             key={message.id}
             message={message}
-            checking={chat.checking.has(message.id)}
+            checking={chat.checking.get(message.id)}
             canCheck={props.ready && !chat.replying}
             onCheck={chat.recheck}
           />
         ),
       )}
-      {chat.replying ? <ReplyDraft draft={chat.draft} /> : null}
+      {chat.replying ? (
+        <ReplyDraft
+          draft={chat.draft}
+          queued={chat.queued}
+        />
+      ) : null}
     </ol>
   );
 }
 
 /**
- * The last error with a retry button, and a stop button while replying.
- * @param props - Chat state.
- * @returns The controls.
+ * Keeps the newest message in view as the conversation grows.
+ * @returns A ref for the conversation and sticky composer.
  */
-function ChatControls(props: Readonly<{ chat: Chat }>): ReactElement {
-  const { chat } = props;
-  return (
-    <>
-      {chat.error === null ? null : (
-        <div
-          role="alert"
-          className="mb-3 flex flex-wrap items-center gap-3 rounded-md border border-line bg-surface px-4 py-3 text-sm"
-        >
-          <p className="flex-1 text-rust">{chat.error}</p>
-          <button
-            type="button"
-            className="btn min-h-9"
-            onClick={chat.retry}
-          >
-            Try again
-          </button>
-        </div>
-      )}
-      {chat.replying ? (
-        <div className="mb-2 flex justify-end">
-          <button
-            type="button"
-            className="btn btn-quiet min-h-9 text-sm"
-            onClick={chat.stop}
-          >
-            Stop
-          </button>
-        </div>
-      ) : null}
-    </>
-  );
+function useScrollToEnd(ready: boolean, hasMessages: boolean) {
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = panel.current;
+    // Keep consent and tutor setup in view when reopening a long thread.
+    if (!ready || !hasMessages || element === null) {
+      window.scrollTo(0, 0);
+      return undefined;
+    }
+    let following = true;
+    const track = () => {
+      following =
+        element.getBoundingClientRect().bottom <= window.innerHeight + 64;
+    };
+    // Follow layout changes, including corrections and alerts, only while
+    // reading the latest turn. Most streamed tokens do not change the height.
+    const observer = new ResizeObserver(() => {
+      if (following) element.scrollIntoView({ block: "end" });
+    });
+    observer.observe(element);
+    window.addEventListener("scroll", track);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", track);
+    };
+  }, [ready, hasMessages]);
+  return panel;
 }
 
-/**
- * Keeps the newest message in view as the conversation grows.
- * @returns A ref for an element at the end of the conversation.
- */
-function useScrollToEnd(messageCount: number, draft: string) {
-  const end = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (messageCount > 0 || draft !== "") {
-      end.current?.scrollIntoView({ block: "end" });
-    }
-  }, [messageCount, draft]);
-  return end;
+function speechHint(models: Models): string | null {
+  if (models.llm.status !== "ready") return null;
+  switch (models.asr.status) {
+    case "error":
+      return "Microphone unavailable. Type an answer or retry speech recognition above.";
+    case "loading":
+      return "You can type while speech recognition loads.";
+    default:
+      return null;
+  }
+}
+
+function pendingWork(chat: Chat, saving: boolean, failed: boolean): boolean {
+  if (saving || failed) return true;
+  return (
+    chat.checking.size > 0 ||
+    Object.values(chat.translating).some((item) => item.phase !== "failed")
+  );
 }
 
 /**
@@ -307,14 +327,19 @@ function ChatView(
     chat: Chat;
     plan: Plan;
     models: Models;
+    saving: boolean;
+    saveFailed: boolean;
     natural: boolean;
   }>,
 ): ReactElement {
   const { chat, models } = props;
   const ready = models.llm.status === "ready";
-  const end = useScrollToEnd(props.conversation.messages.length, chat.draft);
+  const panel = useScrollToEnd(ready, props.conversation.messages.length > 0);
   return (
-    <div className="flex min-h-[calc(100dvh-4rem)] flex-col">
+    <div
+      ref={panel}
+      className="flex min-h-[calc(100dvh-4rem)] flex-col"
+    >
       <ChatHeader conversation={props.conversation} />
       <ModelPanel
         plan={props.plan}
@@ -323,18 +348,16 @@ function ChatView(
       <MessageList
         conversation={props.conversation}
         chat={chat}
-        natural={props.natural}
+        natural={props.natural && models.voice.status === "ready"}
         ready={ready}
       />
-      <ChatControls chat={chat} />
-      <div ref={end} />
       <Composer
+        chat={chat}
+        saveFailed={props.saveFailed}
+        hint={speechHint(models)}
         disabled={!ready || chat.replying}
-        updateBlocked={
-          chat.checking.size > 0 || Object.keys(chat.translating).length > 0
-        }
-        speechReady={models.asr.status === "ready"}
-        onSend={chat.send}
+        updateBlocked={pendingWork(chat, props.saving, props.saveFailed)}
+        speech={models.asr}
       />
     </div>
   );
@@ -382,6 +405,8 @@ function ChatSession(
       conversation={props.conversation}
       chat={chat}
       plan={plan}
+      saving={props.state.saving}
+      saveFailed={props.state.saveFailed}
       models={models}
       natural={natural}
     />

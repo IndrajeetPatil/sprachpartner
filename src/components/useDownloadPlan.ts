@@ -42,11 +42,10 @@ function useDownloadPlan(
         : []),
     ];
     const check = async () => {
-      const build = await modelBuild(llmModel);
       const cached = await Promise.all([
-        llmCached(build),
+        modelBuild(llmModel).then(llmCached),
         asrCached(asrModel),
-        voiceCached(VOICE_OPTION.id),
+        naturalVoice && voiceCached(VOICE_OPTION.id),
       ]);
       return everything.filter((_, index) => cached[index] !== true);
     };

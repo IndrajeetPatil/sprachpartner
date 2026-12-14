@@ -79,6 +79,10 @@ personal browser profile for app tests or screenshots.
   compile, such as `try` with `finally` inside a component or hook; move that
   code into a plain async function.
 
+- Derive controls from React state, including worker readiness. Test delayed
+  worker responses in both orders with synthetic data so a late result
+  cannot leave a control hidden or interrupt another task.
+
 - `@mlc-ai/web-llm` is imported dynamically so the home screen stays small.
   Cache inspection and cached-model warm-up wait for user interaction.
 

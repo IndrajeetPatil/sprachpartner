@@ -5,6 +5,7 @@ import type { Feedback, Message } from "../lib/schemas.ts";
 import { CorrectionDiff } from "./CorrectionDiff.tsx";
 import { CorrectionList } from "./CorrectionList.tsx";
 import { Icon } from "./Icon.tsx";
+import type { Phase } from "./useChat.ts";
 
 /**
  * Whether the check found anything to correct.
@@ -55,7 +56,7 @@ function SourceLabel(
 
 interface LearnerProps {
   message: Message;
-  checking: boolean;
+  checking: Phase | undefined;
   canCheck: boolean;
   onCheck: (message: Message) => void;
 }
@@ -70,10 +71,15 @@ function failureText(reason: Message["checkFailure"]): string {
   return reason === undefined ? "Not checked" : FAILURE_TEXT[reason];
 }
 
+const CHECK_STATUS = {
+  queued: "Check queued",
+  running: "Wird geprüft… · Checking…",
+};
+
 function MessageStatus(props: Readonly<LearnerProps>): ReactElement | null {
   const { message, checking } = props;
-  if (checking) {
-    return <span className="ml-auto">Wird geprüft… · Checking…</span>;
+  if (checking !== undefined) {
+    return <output className="ml-auto">{CHECK_STATUS[checking]}</output>;
   }
   if (isCorrect(message)) {
     return (

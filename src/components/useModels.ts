@@ -9,9 +9,14 @@ import { modelBuild, webGpuProblem } from "../lib/webgpu.ts";
 const PERCENT = 100;
 
 type ModelState =
-  | { status: "loading"; progress: number; text: string }
+  | { status: "loading"; progress: number | undefined; text: string }
   | { status: "ready" }
-  | { status: "error"; message: string; detail: string | null };
+  | {
+      status: "error";
+      message: string;
+      detail: string | null;
+      retry: () => void;
+    };
 
 /**
  * Formats a byte count for progress text.
@@ -45,7 +50,7 @@ const READY: ModelState = { status: "ready" };
  * @returns The state.
  */
 function waiting(text: string): ModelState {
-  return { status: "loading", progress: 0, text };
+  return { status: "loading", progress: undefined, text };
 }
 
 /**
@@ -54,7 +59,9 @@ function waiting(text: string): ModelState {
  * @returns Ready when it is already loaded.
  */
 function speechBefore(asrModel: string): ModelState {
-  return asrReady(asrModel) ? READY : waiting("Waiting for the tutor model…");
+  return asrReady(asrModel)
+    ? READY
+    : waiting("The microphone will be available when this finishes.");
 }
 
 /**
@@ -65,7 +72,7 @@ function speechBefore(asrModel: string): ModelState {
 function voiceBefore(naturalVoice: boolean): ModelState {
   return voiceReady() || !naturalVoice
     ? READY
-    : waiting("Waiting for the speech recogniser…");
+    : waiting("You can read the tutor’s messages while the voice loads.");
 }
 
 /**
@@ -78,7 +85,9 @@ async function loadTutor(llmModel: string, report: Report): Promise<void> {
   if (problem !== null) {
     throw new Error(problem);
   }
-  await loadLlm(await modelBuild(llmModel), ({ progress, text }) => {
+  const build = await modelBuild(llmModel);
+  report(0, "The first start can take a few minutes. Keep this tab open.");
+  await loadLlm(build, ({ progress, text }) => {
     report(progress, text);
   });
 }
@@ -126,6 +135,8 @@ function useLoad(
   model: string,
 ): ModelState {
   const [state, setState] = useState(initial);
+  const [before] = useState(initial);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!wanted) {
       return undefined;
@@ -137,25 +148,36 @@ function useLoad(
       }
     };
     load(model, (progress, text) => {
-      update({ status: "loading", progress, text });
+      update({
+        status: "loading",
+        progress: progress > 0 ? progress : undefined,
+        text,
+      });
     })
       .then(() => {
         update(READY);
       })
       .catch((error: unknown) => {
-        update({ status: "error", ...explainLoadError(messageOf(error)) });
+        update({
+          status: "error",
+          ...explainLoadError(messageOf(error)),
+          retry: () => {
+            setState(before);
+            setAttempt(attempt + 1);
+          },
+        });
       });
     return () => {
       live = false;
     };
-  }, [wanted, load, model]);
+  }, [wanted, load, model, attempt, before]);
   return state;
 }
 
 /**
  * Loads the language and speech models, reporting progress for each. The
  * language model goes first: it is needed for the opening question. The
- * voice comes last: the conversation works without it.
+ * two independent speech workers then load alongside the conversation.
  * @param llmModel - WebLLM model id.
  * @param asrModel - Whisper model id.
  * @param enabled - Whether loading may start.
@@ -181,7 +203,7 @@ function useModels(
     asrModel,
   );
   const voice = useLoad(
-    naturalVoice && asr.status === "ready",
+    naturalVoice && llm.status === "ready",
     voiceBefore(naturalVoice),
     loadTutorVoice,
     "",

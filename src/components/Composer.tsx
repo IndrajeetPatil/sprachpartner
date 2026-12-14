@@ -3,12 +3,15 @@ import type { KeyboardEvent, ReactElement } from "react";
 
 import { Icon } from "./Icon.tsx";
 import { UpdateNotice } from "./UpdateNotice.tsx";
+import type { useChat } from "./useChat.ts";
+import type { ModelState } from "./useModels.ts";
 import { useRecorder } from "./useRecorder.ts";
 
 /** Scales microphone loudness to the meter's width. */
 const LEVEL_GAIN = 6;
 const PERCENT = 100;
 
+type Chat = ReturnType<typeof useChat>;
 type Recorder = ReturnType<typeof useRecorder>;
 
 /** How the microphone button looks in each state. */
@@ -28,14 +31,14 @@ const RECORDING_LOOK: MicLook = {
 
 /**
  * The microphone button while not recording.
- * @param speechReady - Whether the speech model has loaded.
+ * @param speech - Whether the speech model has loaded.
  * @returns Its look.
  */
-function idleLook(speechReady: boolean): MicLook {
+function idleLook(speech: ModelState): MicLook {
   return {
     tone: "btn-primary",
     label: "Sprechen · Speak",
-    tip: speechReady ? "Speak" : "Speech model loading",
+    tip: speech.status === "ready" ? "Speak" : "Microphone unavailable",
     icon: "mic",
   };
 }
@@ -49,13 +52,13 @@ function micBlocked(
   props: Readonly<{
     recorder: Recorder;
     disabled: boolean;
-    speechReady: boolean;
+    speech: ModelState;
   }>,
 ): boolean {
   return (
     props.disabled ||
-    !props.speechReady ||
-    props.recorder.state === "transcribing"
+    props.speech.status !== "ready" ||
+    props.recorder.state !== "idle"
   );
 }
 
@@ -94,6 +97,22 @@ function isSendKey(event: KeyboardEvent): boolean {
  */
 function LiveTranscript(props: Readonly<{ recorder: Recorder }>) {
   const status = liveStatus(props.recorder);
+  if (props.recorder.state === "starting") {
+    return (
+      <div className="mb-2 flex items-center justify-between gap-2 text-sm text-muted">
+        <output>
+          Starting the microphone… Allow access if your browser asks.
+        </output>
+        <button
+          type="button"
+          className="btn min-h-9"
+          onClick={props.recorder.cancel}
+        >
+          Cancel
+        </button>
+      </div>
+    );
+  }
   if (status === null) {
     return null;
   }
@@ -123,12 +142,12 @@ function MicButton(
   props: Readonly<{
     recorder: Recorder;
     disabled: boolean;
-    speechReady: boolean;
+    speech: ModelState;
   }>,
 ): ReactElement {
   const { recorder } = props;
   const recording = recorder.state === "recording";
-  const look = recording ? RECORDING_LOOK : idleLook(props.speechReady);
+  const look = recording ? RECORDING_LOOK : idleLook(props.speech);
   return (
     <button
       type="button"
@@ -144,6 +163,59 @@ function MicButton(
       />
     </button>
   );
+}
+
+/**
+ * The last error with a retry button, and a stop button while replying.
+ * @param props - Chat state.
+ * @returns The controls.
+ */
+function ChatControls(
+  props: Readonly<{
+    chat: Chat;
+    busy: boolean;
+  }>,
+): ReactElement {
+  const { chat } = props;
+  return (
+    <>
+      {chat.error === null ? null : (
+        <div
+          role="alert"
+          className="mb-3 flex flex-wrap items-center gap-3 rounded-md border border-line bg-surface px-4 py-3 text-sm"
+        >
+          <p className="flex-1 text-rust">{chat.error}</p>
+          <button
+            type="button"
+            className="btn min-h-9"
+            disabled={props.busy}
+            onClick={chat.retry}
+          >
+            Try again
+          </button>
+        </div>
+      )}
+      {chat.replying ? (
+        <div className="mb-2 flex justify-end">
+          <button
+            type="button"
+            className="btn btn-quiet min-h-9 text-sm"
+            onClick={chat.stop}
+          >
+            {chat.queued ? "Cancel reply" : "Stop reply"}
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function typedAnswerReady(
+  disabled: boolean,
+  state: Recorder["state"],
+  trimmed: string,
+) {
+  return !disabled && state === "idle" && trimmed !== "";
 }
 
 function updateBusy(
@@ -163,22 +235,38 @@ function updateBusy(
 function Composer(
   props: Readonly<{
     disabled: boolean;
+    chat: Chat;
     updateBlocked: boolean;
-    speechReady: boolean;
-    onSend: (text: string, source: "voice" | "typed") => void;
+    saveFailed: boolean;
+    hint: string | null;
+    speech: ModelState;
   }>,
 ): ReactElement {
   const [text, setText] = useState("");
-  const recorder = useRecorder((heard) => props.onSend(heard, "voice"));
+  const recorder = useRecorder((heard) => props.chat.send(heard, "voice"));
   const trimmed = text.trim();
+  const canSend = typedAnswerReady(props.disabled, recorder.state, trimmed);
   const submit = () => {
-    if (trimmed !== "" && !props.disabled) {
-      props.onSend(trimmed, "typed");
+    if (canSend) {
+      props.chat.send(trimmed, "typed");
       setText("");
     }
   };
   return (
     <div className="sticky bottom-0 border-t border-line bg-bg pt-3 pb-4">
+      {props.saveFailed ? (
+        <p
+          role="alert"
+          className="mb-2 text-sm text-rust"
+        >
+          Could not save your latest changes. Check browser storage before
+          leaving.
+        </p>
+      ) : null}
+      <ChatControls
+        chat={props.chat}
+        busy={recorder.state !== "idle"}
+      />
       <UpdateNotice
         blocked={updateBusy(
           props.disabled,
@@ -187,6 +275,9 @@ function Composer(
           text,
         )}
       />
+      <output className="mb-2 block text-sm text-muted empty:hidden">
+        {props.hint}
+      </output>
       <LiveTranscript recorder={recorder} />
       {recorder.error === null ? null : (
         <p
@@ -206,7 +297,7 @@ function Composer(
         <MicButton
           recorder={recorder}
           disabled={props.disabled}
-          speechReady={props.speechReady}
+          speech={props.speech}
         />
         <label
           className="sr-only"
@@ -216,7 +307,7 @@ function Composer(
         </label>
         <textarea
           id="composer"
-          className="input min-h-12 flex-1 resize-none py-2.5"
+          className="input min-h-12 min-w-0 flex-1 resize-none py-2.5"
           rows={1}
           placeholder="Deine Antwort…"
           value={text}
@@ -234,7 +325,7 @@ function Composer(
           className="btn btn-icon size-12 shrink-0"
           aria-label="Senden · Send"
           data-tip="Send"
-          disabled={props.disabled || trimmed === ""}
+          disabled={!canSend}
         >
           <Icon name="send" />
         </button>
