@@ -267,7 +267,11 @@ function MessageList(
  * Keeps the newest message in view as the conversation grows.
  * @returns A ref for the conversation and sticky composer.
  */
-function useScrollToEnd(ready: boolean, hasMessages: boolean) {
+function useScrollToEnd(
+  ready: boolean,
+  hasMessages: boolean,
+  replying: boolean,
+) {
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = panel.current;
@@ -293,6 +297,10 @@ function useScrollToEnd(ready: boolean, hasMessages: boolean) {
       window.removeEventListener("scroll", track);
     };
   }, [ready, hasMessages]);
+  // Sending from the sticky composer resumes following after reading older turns.
+  useEffect(() => {
+    if (replying) panel.current?.scrollIntoView({ block: "end" });
+  }, [replying]);
   return panel;
 }
 
@@ -334,7 +342,11 @@ function ChatView(
 ): ReactElement {
   const { chat, models } = props;
   const ready = models.llm.status === "ready";
-  const panel = useScrollToEnd(ready, props.conversation.messages.length > 0);
+  const panel = useScrollToEnd(
+    ready,
+    props.conversation.messages.length > 0,
+    chat.replying,
+  );
   return (
     <div
       ref={panel}

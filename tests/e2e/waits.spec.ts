@@ -151,7 +151,7 @@ test("failed local saves explain the problem and leave the learner's input usabl
   await expect(page.getByRole("heading", { name: "Reisen" })).toBeVisible();
 });
 
-test("reopening a long chat keeps download consent in view", async ({
+test("a long chat shows the reply on send and consent on reopening", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 680 });
@@ -160,6 +160,12 @@ test("reopening a long chat keeps download consent in view", async ({
   await expect(
     page.getByRole("button", { name: /Translate to English/u }),
   ).toBeInViewport();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+  const draft = page.getByRole("textbox");
+  await draft.fill("Ich war im Park.");
+  await draft.press("Enter");
+  await expect(page.getByText(/preparing a reply/u)).toBeInViewport();
   await page.getByRole("link", { name: /Back to conversations/u }).click();
   await page.getByRole("link", { name: /Freies Gespräch/u }).click();
   await expect(
