@@ -1,5 +1,7 @@
 # A week's cooldown lets the ecosystem catch a compromised release before it
-# lands here. The patched piper-tts-web is pinned exactly; see patches/.
+# lands here. Patches in patches/ are keyed to exact versions, so a bump of a
+# patched package fails install until the patch is regenerated or removed;
+# .github/prompts/update-deps.md says how.
 version: 2
 updates:
   - package-ecosystem: npm

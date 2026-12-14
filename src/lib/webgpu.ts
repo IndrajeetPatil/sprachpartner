@@ -6,16 +6,11 @@
  * @returns A reason it cannot, or null when WebGPU is available.
  */
 async function webGpuProblem(): Promise<string | null> {
-  const gpu = (
-    navigator as Navigator & {
-      gpu?: { requestAdapter: () => Promise<unknown> };
-    }
-  ).gpu;
-  if (gpu === undefined) {
+  if (!("gpu" in navigator)) {
     return "This browser has no WebGPU. Use a recent Chrome, Edge, or Safari 26 or later.";
   }
   try {
-    const adapter = await gpu.requestAdapter();
+    const adapter = await navigator.gpu.requestAdapter();
     return adapter === null
       ? "WebGPU is present but no GPU adapter is available."
       : null;
@@ -30,14 +25,10 @@ async function webGpuProblem(): Promise<string | null> {
  * @returns True when `shader-f16` is available.
  */
 async function supportsF16(): Promise<boolean> {
-  const gpu = (
-    navigator as Navigator & {
-      gpu?: {
-        requestAdapter: () => Promise<{ features: ReadonlySet<string> } | null>;
-      };
-    }
-  ).gpu;
-  const adapter = await gpu?.requestAdapter().catch(() => null);
+  if (!("gpu" in navigator)) {
+    return false;
+  }
+  const adapter = await navigator.gpu.requestAdapter().catch(() => null);
   return adapter?.features.has("shader-f16") ?? false;
 }
 
