@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 import { ChatScreen } from "./components/ChatScreen.tsx";
 import { HomeScreen } from "./components/HomeScreen.tsx";
 import { Masthead } from "./components/Masthead.tsx";
+import { Tooltips } from "./components/Tooltips.tsx";
 import { useRoute } from "./components/useRoute.ts";
 import { VocabularyScreen } from "./components/VocabularyScreen.tsx";
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from "./lib/db.ts";
@@ -31,6 +32,9 @@ function App(): ReactElement {
   return (
     <>
       <Masthead route={route} />
+      <Tooltips
+        key={`${route.name}:${route.name === "chat" ? route.id : ""}`}
+      />
       <main className="mx-auto max-w-4xl px-5 md:px-8">
         {settings === null ? null : route.name === "chat" ? (
           <ChatScreen

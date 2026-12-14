@@ -18,7 +18,7 @@ function ModelStatus(
     return (
       <div
         role="alert"
-        className="rounded-md border border-rust/40 bg-surface px-4 py-3 text-sm"
+        className="rounded-md border border-line bg-surface px-4 py-3 text-sm"
       >
         <p className="font-semibold text-rust">{props.label} could not load</p>
         <p className="text-muted">{state.message}</p>
@@ -26,7 +26,7 @@ function ModelStatus(
     );
   }
   return (
-    <div className="rounded-md border border-accent/40 bg-surface px-4 py-3 text-sm">
+    <div className="rounded-md border border-line bg-surface px-4 py-3 text-sm">
       <p className="font-semibold">{props.label}</p>
       <progress
         className="progress-bar my-2"

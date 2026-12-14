@@ -35,9 +35,8 @@ function VocabularyScreen(): ReactElement {
     <div className="py-10">
       <h1 className="text-title">Wortschatz</h1>
       <p className="mt-3 max-w-2xl text-lg text-muted">
-        Every correction from your conversations, newest first. Read the right
-        form aloud a few times; the ones you keep getting wrong are the ones to
-        practise.
+        Your corrections, collected in one place. A few words to practise before
+        your next conversation.
       </p>
       <fieldset className="mt-8 flex flex-wrap gap-2">
         <legend className="sr-only">Filter by kind</legend>
@@ -45,7 +44,7 @@ function VocabularyScreen(): ReactElement {
           <button
             key={type}
             type="button"
-            className="btn min-h-9 px-3 py-1 text-sm aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-surface"
+            className="topic-choice"
             aria-pressed={filter === type}
             onClick={() => setFilter(type)}
           >

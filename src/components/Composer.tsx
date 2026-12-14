@@ -60,7 +60,7 @@ function Composer(
       {recorder.error === null ? null : (
         <p
           role="alert"
-          className="mb-2 rounded-md border border-rust/40 bg-surface px-3 py-2 text-sm text-rust"
+          className="mb-2 rounded-md border border-line bg-surface px-3 py-2 text-sm text-rust"
         >
           {recorder.error}
         </p>

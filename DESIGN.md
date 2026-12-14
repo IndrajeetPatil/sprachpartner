@@ -2,8 +2,8 @@
 version: alpha
 name: Sprachpartner
 description: >-
-  Career Atlas identity applied to a conversation practice app: a calm
-  reading column, serif tutor lines, and inline corrections.
+  A quiet conversation practice app: paper and ink, a focused start flow,
+  restrained icon controls, serif tutor lines, and inline corrections.
 colors:
   bg: "#faf8f4"
   bg-alt: "#f2efe8"
@@ -64,7 +64,9 @@ tokens mirror `src/index.css`.
 | Dark mode | Supported, class-based | Practice often happens in the evening |
 | Type scale | Title 3.25rem, heading 1.75rem | A single conversation column, not a portfolio |
 | Width | `max-w-4xl` | Reading width for a chat |
-| Chip hues | Rust, ochre, slate, plum | Moss dropped: it reads too close to the accent beside corrections |
+| Chip hues | Rust, ochre, slate, and plum | Distinguish correction types from the teal accent |
+| Density | One primary task at a time | Topic, level, and begin stay visible; specialist controls unfold on demand |
+| Navigation | App mark and quiet icon controls | Familiar shapes replace repeated labels; accessible names and tooltips preserve meaning |
 
 ## State hues
 
@@ -76,24 +78,85 @@ tokens mirror `src/index.css`.
 | Pronunciation (misheard) | Ochre |
 | Spelling | Plum |
 
+## Restraint and hierarchy
+
+- Keep the page a reading column with generous space, a serif heading, and
+  one short supporting sentence. Avoid stacked introductions, bilingual
+  repetitions, decorative labels, and cards around every group.
+
+- Give the primary action a visible verb and the filled accent treatment.
+  Keep field labels, privacy assurances, errors, download sizes, and consent
+  visible. Essential information never depends on a tooltip.
+
+- Use progressive disclosure for secondary choices: four suggested topics
+  followed by **More topics**, then **Practice settings** for the tutor model,
+  recogniser, voice, and automatic playback. **Downloaded models** opens the
+  browser storage controls. These disclosures start closed; the level and
+  start button remain in the main flow.
+
+- Use the existing speech-bubble app mark beside the wordmark. Below 400px,
+  keep the mark and accessible app name without the visible wordmark. Do not
+  add decorative technology logos or provider badges to the practice flow.
+
+- Use a consistent monochrome, rounded-line icon vocabulary for navigation
+  and familiar secondary actions: conversations, vocabulary, theme, back,
+  read aloud, translate, send, and delete. The primary start action keeps its
+  text label. Icon controls have explicit accessible names and 44px targets
+  in the masthead; smaller message controls retain at least 36px targets.
+
+- Distinguish the current destination with `aria-current`, a quiet neutral
+  background, and accent ink. Topic and filter choices use faint backgrounds;
+  selected choices also use an underline and `aria-pressed`. Do not rely on
+  colour alone.
+
+- Use neutral hairline borders for panels, chips, alerts, and disclosures.
+  State colours belong in text, icons, and faint fills, never coloured box
+  edges, accent bars, or glows. Focus outlines remain clearly visible.
+
+## Tooltips
+
+- All short control hints use `data-tip` and the shared `Tooltips` layer.
+  Keep the control's accessible name independent of its tooltip; never use
+  native `title` tooltips or isolated CSS pseudo-element tooltips.
+
+- Show hints on pointer hover and keyboard focus, associate the visible hint
+  through `aria-describedby`, and allow Escape to dismiss it. The pointer can
+  move onto the hint without closing it. Do not put links, buttons, or
+  essential instructions inside a tooltip; touch users need visible labels
+  or an accessible disclosure for essential information.
+
+- Render hints outside clipping containers, measure them before paint, and
+  keep an 8px viewport inset on every edge. Prefer above the control, flip
+  below when needed, clamp horizontally and vertically, and wrap long text.
+  Dismiss stale positions on activation, navigation, scroll, resize, or window
+  blur.
+
+- Verify top, bottom, left, and right edge placement, keyboard dismissal,
+  long hints, and narrow layouts. Test both themes and a 320px viewport;
+  neither controls nor hints may cause horizontal page overflow.
+
 ## Components
+
+- **Home:** topic input and a few soft suggestions, followed by level and
+  **Gespräch beginnen**. A short lock-marked privacy assurance stays visible.
+  Settings and storage use open-paper disclosures separated by neutral rules.
 
 - **Tutor lines:** Fraunces at `text-xl` on open paper, with quiet icon
   buttons to read aloud and translate; an English translation follows in
   italic muted ink.
 
-- **Learner lines:** a `bg-alt` panel with a hairline border. Corrections
-  render inline: removed words in rust with a 2px strike-through (`<del>`),
-  misheard words in ochre with a wavy underline, added words in semibold
-  accent on a 10% accent tint (`<ins>`). Screen-reader text names each
-  state. A list of chips and one-line English explanations follows.
+- **Learner lines:** a `bg-alt` panel with a neutral hairline border.
+  Corrections render inline: removed words in rust with a 2px strike-through
+  (`<del>`), misheard words in ochre with a wavy underline, and added words in
+  semibold accent on a 10% accent tint (`<ins>`). Screen-reader text names
+  each state. Chips and one-line English explanations follow.
 
 - **Composer:** a sticky strip with the primary microphone button (rust
   while recording), a textarea, and a send button. While recording, a live
   transcript panel shows what Whisper hears above a level bar.
 
-- **Model loading:** a banner with a 40% accent outline and a thin progress
-  bar per model.
+- **Model loading:** a neutral hairline panel with a thin accent progress
+  bar per model. Errors use rust text within the same neutral frame.
 
 ## Documentation illustrations
 
@@ -104,7 +167,3 @@ arrows; the accent only for the path being explained and rust only for what
 never happens (data leaving the device). Technology marks appear only where
 they identify a real component, small and secondary to the labels. Prompts
 live in `docs/illustrations.md`.
-
-## Drift
-
-None known.

@@ -121,16 +121,15 @@ function HomeScreen(
   return (
     <div className="py-10">
       <h1 className="text-title">Deutsch sprechen üben</h1>
-      <p className="mt-3 max-w-2xl text-lg text-muted">
-        Talk with a tutor that runs entirely in this browser. It asks the
-        questions, and marks grammar, vocabulary, and likely mispronunciations
-        in what you say. Nothing you say or type leaves this device.
+      <p className="mt-4 max-w-xl text-lg text-muted">
+        A little German, every day. Speak with your tutor and learn from gentle,
+        inline corrections.
       </p>
 
       {gpuProblem === null ? null : (
         <p
           role="alert"
-          className="mt-6 rounded-md border border-rust/40 bg-surface px-4 py-3 text-sm text-rust"
+          className="mt-6 rounded-md border border-line bg-surface px-4 py-3 text-sm text-rust"
         >
           {gpuProblem}
         </p>
@@ -150,24 +149,27 @@ function HomeScreen(
           >
             Worüber möchtest du sprechen?
           </label>
-          <p className="text-sm text-muted">
-            Pick a topic, type your own, or leave it empty and the tutor
-            chooses.
+          <p
+            id="topic-help"
+            className="mt-1 text-sm text-muted"
+          >
+            Choose a topic, or leave it to your tutor.
           </p>
           <input
             id="topic"
+            aria-describedby="topic-help"
             className="input mt-2 w-full"
             placeholder="z. B. mein letzter Urlaub"
             value={topic}
             maxLength={120}
             onChange={(event) => setTopic(event.target.value)}
           />
-          <div className="mt-3 flex flex-wrap gap-2">
-            {TOPICS.map((suggestion) => (
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            {TOPICS.slice(0, 4).map((suggestion) => (
               <button
                 key={suggestion}
                 type="button"
-                className="btn min-h-9 px-3 py-1 text-sm font-medium aria-pressed:border-accent aria-pressed:text-accent"
+                className="topic-choice"
                 aria-pressed={topic === suggestion}
                 onClick={() => setTopic(suggestion)}
               >
@@ -175,13 +177,32 @@ function HomeScreen(
               </button>
             ))}
           </div>
+          <details className="mt-2">
+            <summary className="disclosure-label w-fit text-sm">
+              More topics
+            </summary>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+              {TOPICS.slice(4).map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  className="topic-choice"
+                  aria-pressed={topic === suggestion}
+                  onClick={() => setTopic(suggestion)}
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          </details>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          <label className="block">
-            <span className="block font-semibold">Niveau · Level</span>
+        <div className="flex flex-wrap items-end gap-3 sm:gap-4">
+          <label className="block w-20 sm:w-28">
+            <span className="block text-sm font-semibold">Niveau</span>
             <select
               className="select mt-2 w-full"
+              aria-label="Niveau · Level"
               value={settings.level}
               onChange={(event) =>
                 onSettings({
@@ -200,104 +221,121 @@ function HomeScreen(
               ))}
             </select>
           </label>
-          <label className="block">
-            <span className="block font-semibold">Tutor model</span>
-            <select
-              className="select mt-2 w-full"
-              value={settings.llmModel}
-              onChange={(event) =>
-                onSettings({ ...settings, llmModel: event.target.value })
-              }
-            >
-              {LLM_OPTIONS.map((option) => (
-                <option
-                  key={option.id}
-                  value={option.id}
-                >
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <span className="mt-1 block text-[13px] text-muted">
-              {llm?.note}, {formatSize(llm?.downloadMb ?? 0)}
-            </span>
-          </label>
-          <label className="block">
-            <span className="block font-semibold">Speech recogniser</span>
-            <select
-              className="select mt-2 w-full"
-              value={settings.asrModel}
-              onChange={(event) =>
-                onSettings({ ...settings, asrModel: event.target.value })
-              }
-            >
-              {ASR_OPTIONS.map((option) => (
-                <option
-                  key={option.id}
-                  value={option.id}
-                >
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <span className="mt-1 block text-[13px] text-muted">
-              {asr?.note}, {formatSize(asr?.downloadMb ?? 0)}
-            </span>
-          </label>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-3">
-          <label className="block">
-            <span className="block font-semibold">Tutor's voice</span>
-            <select
-              className="select mt-2 w-full"
-              value={settings.voice}
-              onChange={(event) =>
-                onSettings({
-                  ...settings,
-                  voice: event.target.value === "system" ? "system" : "natural",
-                })
-              }
-            >
-              <option value="natural">Thorsten (natural)</option>
-              <option value="system">System voice</option>
-            </select>
-            <span className="mt-1 block text-[13px] text-muted">
-              {settings.voice === "natural"
-                ? `Neural German voice, ${formatSize(VOICE_OPTION.downloadMb)}`
-                : "This device's built-in voice; no download, robotic"}
-            </span>
-          </label>
-          <label className="flex min-h-11 items-center gap-3 self-center sm:col-span-2">
-            <input
-              type="checkbox"
-              className="size-4 accent-accent"
-              checked={settings.speakReplies}
-              onChange={(event) =>
-                onSettings({ ...settings, speakReplies: event.target.checked })
-              }
-            />
-            Read every reply aloud automatically
-          </label>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-4">
           <button
             type="submit"
-            className="btn btn-primary"
+            className="btn btn-primary text-sm sm:text-base"
             disabled={gpuProblem !== null}
           >
             Gespräch beginnen
+            <Icon name="send" />
           </button>
-          <p className="flex items-center gap-2 text-[13px] text-muted">
-            <Icon
-              name="lock"
-              size="md"
-            />
-            The first conversation asks before downloading the models; after
-            that they run offline from the browser's cache.
-          </p>
         </div>
+        <p className="flex items-center gap-2 text-sm text-muted">
+          <Icon
+            name="lock"
+            size="md"
+          />
+          Nothing you say or type leaves this device.
+        </p>
+
+        <details className="settings-disclosure">
+          <summary className="disclosure-label">
+            <span className="inline-flex items-center gap-2">
+              <Icon name="settings" />
+              Practice settings
+            </span>
+          </summary>
+          <p className="mt-3 text-sm text-muted">
+            Models download only after you confirm. Then they run from this
+            browser’s cache.
+          </p>
+
+          <div className="mt-5 grid gap-5 sm:grid-cols-2">
+            <label className="block">
+              <span className="block font-semibold">Tutor model</span>
+              <select
+                className="select mt-2 w-full"
+                value={settings.llmModel}
+                onChange={(event) =>
+                  onSettings({ ...settings, llmModel: event.target.value })
+                }
+              >
+                {LLM_OPTIONS.map((option) => (
+                  <option
+                    key={option.id}
+                    value={option.id}
+                  >
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <span className="mt-1 block text-[13px] text-muted">
+                {llm?.note}, {formatSize(llm?.downloadMb ?? 0)}
+              </span>
+            </label>
+            <label className="block">
+              <span className="block font-semibold">Speech recogniser</span>
+              <select
+                className="select mt-2 w-full"
+                value={settings.asrModel}
+                onChange={(event) =>
+                  onSettings({ ...settings, asrModel: event.target.value })
+                }
+              >
+                {ASR_OPTIONS.map((option) => (
+                  <option
+                    key={option.id}
+                    value={option.id}
+                  >
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <span className="mt-1 block text-[13px] text-muted">
+                {asr?.note}, {formatSize(asr?.downloadMb ?? 0)}
+              </span>
+            </label>
+          </div>
+
+          <div className="mt-5 grid gap-5 sm:grid-cols-2">
+            <label className="block">
+              <span className="block font-semibold">Tutor's voice</span>
+              <select
+                className="select mt-2 w-full"
+                value={settings.voice}
+                onChange={(event) =>
+                  onSettings({
+                    ...settings,
+                    voice:
+                      event.target.value === "system" ? "system" : "natural",
+                  })
+                }
+              >
+                <option value="natural">Thorsten (natural)</option>
+                <option value="system">System voice</option>
+              </select>
+              <span className="mt-1 block text-[13px] text-muted">
+                {settings.voice === "natural"
+                  ? `Neural German voice, ${formatSize(VOICE_OPTION.downloadMb)}`
+                  : "This device's built-in voice; no download, robotic"}
+              </span>
+            </label>
+            <label className="flex min-h-11 items-center gap-3 self-center">
+              <input
+                type="checkbox"
+                className="size-4 accent-accent"
+                checked={settings.speakReplies}
+                onChange={(event) =>
+                  onSettings({
+                    ...settings,
+                    speakReplies: event.target.checked,
+                  })
+                }
+              />
+              Read every reply aloud automatically
+            </label>
+          </div>
+        </details>
       </form>
 
       {history.length === 0 ? null : (

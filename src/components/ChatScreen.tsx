@@ -140,7 +140,7 @@ function ChatScreen(
       {chat.error === null ? null : (
         <div
           role="alert"
-          className="mb-3 flex flex-wrap items-center gap-3 rounded-md border border-rust/40 bg-surface px-4 py-3 text-sm"
+          className="mb-3 flex flex-wrap items-center gap-3 rounded-md border border-line bg-surface px-4 py-3 text-sm"
         >
           <p className="flex-1 text-rust">{chat.error}</p>
           <button

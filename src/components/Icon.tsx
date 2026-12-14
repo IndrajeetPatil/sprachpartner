@@ -1,6 +1,9 @@
 import type { ReactElement } from "react";
 
 const PATHS = {
+  chat: "M3 3h10v7H8l-4 3v-3H3zM5.5 6.5h5",
+  settings: "M2.5 4h11M2.5 12h11M5 2v4M11 10v4M2.5 8h11M8 6v4",
+  sun: "M8 1v1M8 14v1M1 8h1M14 8h1M3 3l.7.7M12.3 12.3l.7.7M3 13l.7-.7M12.3 3.7l.7-.7M11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
   check: "M3 8.5l3.2 3L13 4.5",
   cross: "M4 4l8 8M12 4l-8 8",
   left: "M13 8H3m4-4L3 8l4 4",

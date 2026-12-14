@@ -13,16 +13,19 @@ function ThemeToggle(): ReactElement {
   return (
     <button
       type="button"
-      className="btn btn-quiet btn-icon min-h-9 size-9 aria-pressed:text-accent"
+      className="btn btn-quiet btn-icon aria-pressed:text-accent"
       aria-pressed={dark}
       aria-label="Dark mode"
-      data-tip="Dark mode"
+      data-tip="Toggle light / dark mode"
       onClick={() => {
         applyTheme(dark ? "light" : "dark");
         setDark(!dark);
       }}
     >
-      <Icon name="moon" />
+      <Icon
+        name={dark ? "sun" : "moon"}
+        size="xl"
+      />
     </button>
   );
 }
