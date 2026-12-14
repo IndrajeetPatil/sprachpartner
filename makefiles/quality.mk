@@ -43,7 +43,7 @@ spell-check: ## Check spelling (British English) with typos
 
 .PHONY: link-check
 link-check: ## Check links with lychee (network)
-	GITHUB_TOKEN="$${GITHUB_TOKEN:-$$(gh auth token 2>/dev/null || true)}" lychee --no-progress .
+	GITHUB_TOKEN="$${GITHUB_TOKEN:-$$(gh auth token 2>/dev/null || true)}" lychee --no-progress --include-fragments --require-https './**/*.md' './**/*.html' './**/*.rst'
 
 .PHONY: ci
 ci: qa build ## All local gates except E2E, Lighthouse, and network security checks

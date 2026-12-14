@@ -1,6 +1,7 @@
 name: Docs
 
-# Spelling and link rot, on pull requests only.
+# Link rot (lychee, reading lychee.toml) and spelling (typos), on pull
+# requests only.
 on:
   pull_request:
     branches: [main]
@@ -8,40 +9,10 @@ on:
 permissions:
   contents: read
 
-defaults:
-  run:
-    shell: bash
-
 concurrency:
-  group: docs-${{ github.ref }}
+  group: docs-pr-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  check-spelling:
-    name: Check Spelling
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Spell checker
-        uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
-
-  check-links:
-    name: Check Links
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Link checker
-        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
-        with:
-          args: "--no-progress ." # same scope as `make link-check`
-          fail: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  check-docs:
+    uses: IndrajeetPatil/workflows/.github/workflows/check-docs.yaml@1eed36835d5c28e0ebf29957e7cac7f8b6640c92 # v3.0.2

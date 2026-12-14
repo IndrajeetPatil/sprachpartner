@@ -1,6 +1,7 @@
 name: Security
 
-# Secrets, workflow and dependency checks, on pull requests only.
+# Full-history secret scan and dependency audit, on pull requests only.
+# The prek workflow already lints and audits workflows (actionlint, zizmor).
 on:
   pull_request:
     branches: [main]
@@ -29,38 +30,6 @@ jobs:
 
       - name: gitleaks
         run: make secret-scan-ci
-
-  workflow-lint:
-    name: Workflow Lint (actionlint)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: actionlint
-        run: make workflow-lint
-
-  workflow-audit:
-    name: Workflow Audit (zizmor)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # Installs zizmor from hash-locked wheels and annotates findings inline;
-      # results stay in the log rather than the code scanning tab.
-      - name: zizmor
-        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
-        with:
-          version: 1.33.1
-          inputs: .github/workflows/
-          persona: pedantic
-          advanced-security: false
-          annotations: true
 
   npm-audit:
     name: Dependency Audit (pnpm)

@@ -69,7 +69,7 @@ Install the [Vite+](https://viteplus.dev) CLI, then:
 | `make ci` | Format, lint, types, file names, CSS, dead code, duplication, complexity, Markdown, spelling, unit tests, and the build |
 | `make test-e2e` | Playwright smoke tests (no model downloads) |
 | `make lighthouse` | Five mobile audits of the Pages build, with median score gates |
-| `make link-check` | Check links in docs and sources |
+| `make link-check` | Check links and anchors in Markdown docs, as CI does |
 | `make security` | Secret, workflow, and npm dependency checks |
 | `make audit` | Known npm vulnerabilities and the model audit |
 | `make models-audit` | Hugging Face security scans, licence, and popularity of each pinned model |
