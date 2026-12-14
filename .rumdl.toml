@@ -10,5 +10,6 @@ exclude = ["node_modules", "dist", ".agents/skills/agent-browser"]
 front-matter-title = ""
 
 [MD033]
-# Mermaid line breaks inside node labels.
-allowed-elements = ["br"]
+# The README header floats the hex sticker right at a fixed width, which
+# Markdown image syntax cannot express.
+allowed-elements = ["img"]

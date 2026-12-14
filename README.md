@@ -1,4 +1,4 @@
-# Sprachpartner
+# Sprachpartner <img src="docs/images/logo.png" align="right" width="240" alt="sprachpartner hex sticker" />
 
 Practise speaking German with a tutor that runs entirely in your browser. The
 tutor asks questions about a topic you pick (or one it picks), listens to your
