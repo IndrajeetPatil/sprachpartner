@@ -26,3 +26,8 @@ center = "center"
 optimize = "optimize"
 dialog = "dialog"
 catalog = "catalog"
+
+# Skills include upstream prose; accept both dialects without disabling spell checks.
+[type.skill]
+extend-glob = ["SKILL.md"]
+locale = "en"

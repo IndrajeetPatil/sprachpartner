@@ -73,6 +73,10 @@ Install the [Vite+](https://viteplus.dev) CLI, then:
 | `make update-deps` | Update npm packages and prek hooks |
 | `make hooks-install` | Install the prek Git hooks |
 
+Agent task guidance is indexed in [AGENTS.md](AGENTS.md), with reusable
+[task prompts](.github/prompts/) and [local skills](.agents/skills/) for
+maintenance, review, browser QA, screenshots, and documentation artwork.
+
 Pushes to `main` deploy to GitHub Pages through
 [`pages.yml`](.github/workflows/pages.yml).
 

@@ -81,8 +81,15 @@ edit history.
 
 ## Asset and documentation
 
-- Use the agent's image generation tool. Without one, draw simple diagrams as
-  hand-written SVG using the same tokens, or stop and ask.
+- Use the built-in image generation tool for raster artwork. Treat generated
+  labels and brand marks as unreliable: verify them against the source, use
+  genuine project or official logo assets with their proportions preserved,
+  and compose exact labels and arrows with editable vector elements when
+  needed. Do not replace existing raster illustrations with SVGs.
+
+- Record any external icon or logo source and applicable licence beside the
+  figure's prompt in `docs/illustrations.md`. Keep the final prompt, content
+  summary, and alt text aligned with the shipped illustration.
 
 - Save raster output as WebP in `docs/images/` with a kebab-case name, and
   embed it with alt text that states what the diagram shows.
