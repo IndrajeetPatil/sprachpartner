@@ -65,7 +65,7 @@ models-audit: node_modules ## Hugging Face scans, licence, and popularity of eac
 
 .PHONY: update-deps
 update-deps: ## Update npm packages and prek hooks (model pins: see src/lib/models.ts)
-	$(VP) update
+	$(VP) update --latest
 	prek update
 
 .PHONY: clean
