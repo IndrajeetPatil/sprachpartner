@@ -248,4 +248,9 @@ test("tooltips support keyboard focus, hover, wrapping, and dismissal", async ({
   await expect(tooltip).toBeVisible();
   await toggle.click();
   await expect(tooltip).toBeHidden();
+  // The click swaps the icon under the pointer; the hint stays dismissed
+  // until the pointer leaves and comes back.
+  await page.mouse.move(380, 200);
+  await toggle.hover();
+  await expect(tooltip).toBeVisible();
 });

@@ -6,10 +6,17 @@ import { createPortal } from "react-dom";
  * Whether the pointer is over a control with a hint, or over the hint.
  * @param element - The element under the pointer.
  * @param control - Its nearest control with a hint, if any.
+ * @param dismissed - A control whose hint a click closed.
  * @returns True when the hint should show or stay.
  */
-function isTipArea(element: Element, control: HTMLElement | null): boolean {
-  return control !== null || element.closest('[role="tooltip"]') !== null;
+function isTipArea(
+  element: Element,
+  control: HTMLElement | null,
+  dismissed: HTMLElement | null,
+): boolean {
+  return control === null
+    ? element.closest('[role="tooltip"]') !== null
+    : control !== dismissed;
 }
 
 /**
@@ -26,6 +33,37 @@ function staysOnTip(event: Event): boolean {
 }
 
 /**
+ * The hinted control a pointer click landed on. Keyboard clicks report no
+ * click count and dismiss nothing beyond the open hint.
+ * @param event - The click event.
+ * @returns The control, or null.
+ */
+function clickedControl(event: Event): HTMLElement | null {
+  const element = event.target;
+  return event instanceof MouseEvent &&
+    event.detail > 0 &&
+    element instanceof Element
+    ? element.closest<HTMLElement>("[data-tip]")
+    : null;
+}
+
+/**
+ * A dismissed control, until the pointer moves out of it.
+ * @param event - The pointer-out event.
+ * @param dismissed - A control whose hint a click closed.
+ * @returns The control while the pointer stays within it, otherwise null.
+ */
+function stillDismissed(
+  event: Event,
+  dismissed: HTMLElement | null,
+): HTMLElement | null {
+  const next = event instanceof PointerEvent ? event.relatedTarget : null;
+  return next instanceof Node && dismissed?.contains(next) === true
+    ? dismissed
+    : null;
+}
+
+/**
  * Shared hints for data-tip controls, measured within the viewport.
  * @returns The active tooltip, outside the page's clipping containers.
  */
@@ -37,6 +75,9 @@ function Tooltips(): ReactElement | null {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let focused: HTMLElement | null = null;
     let hovered: HTMLElement | null = null;
+    // A clicked control's hint stays closed until the pointer leaves it, even
+    // when the click swaps the content under the pointer.
+    let dismissed: HTMLElement | null = null;
     const cancelHide = () => clearTimeout(timer);
     const hide = () => {
       cancelHide();
@@ -60,7 +101,7 @@ function Tooltips(): ReactElement | null {
       const control = element.closest<HTMLElement>("[data-tip]");
       if (event.type === "focusin") {
         focus(control);
-      } else if (isTipArea(element, control)) {
+      } else if (isTipArea(element, control, dismissed)) {
         hover(control);
       }
     };
@@ -70,6 +111,7 @@ function Tooltips(): ReactElement | null {
         setTarget(hovered);
         return;
       }
+      dismissed = stillDismissed(event, dismissed);
       if (staysOnTip(event)) return;
       cancelHide();
       // Allow the pointer to cross the small gap into the tooltip.
@@ -81,12 +123,16 @@ function Tooltips(): ReactElement | null {
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape") hide();
     };
+    const dismiss = (event: MouseEvent) => {
+      hide();
+      dismissed = clickedControl(event);
+    };
     document.addEventListener("pointerover", show);
     document.addEventListener("focusin", show);
     document.addEventListener("pointerout", leave);
     document.addEventListener("focusout", leave);
     document.addEventListener("keydown", escape);
-    document.addEventListener("click", hide);
+    document.addEventListener("click", dismiss);
     // Scrolling or resizing invalidates the measured anchor position.
     document.addEventListener("scroll", hide, true);
     window.addEventListener("resize", hide);
@@ -98,7 +144,7 @@ function Tooltips(): ReactElement | null {
       document.removeEventListener("pointerout", leave);
       document.removeEventListener("focusout", leave);
       document.removeEventListener("keydown", escape);
-      document.removeEventListener("click", hide);
+      document.removeEventListener("click", dismiss);
       document.removeEventListener("scroll", hide, true);
       window.removeEventListener("resize", hide);
       window.removeEventListener("blur", hide);

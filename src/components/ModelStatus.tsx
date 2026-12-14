@@ -22,6 +22,9 @@ function ModelStatus(
       >
         <p className="font-semibold text-rust">{props.label} could not load</p>
         <p className="text-muted">{state.message}</p>
+        {state.detail === null ? null : (
+          <p className="folio-mark mt-1 break-words">{state.detail}</p>
+        )}
       </div>
     );
   }

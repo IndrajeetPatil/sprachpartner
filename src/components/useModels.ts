@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { asrReady, loadAsr } from "../lib/asr.ts";
 import { loadLlm } from "../lib/llm.ts";
+import { explainLoadError } from "../lib/loadError.ts";
 import { loadVoice, voiceReady } from "../lib/tts.ts";
 import { modelBuild, webGpuProblem } from "../lib/webgpu.ts";
 
@@ -10,7 +11,7 @@ const PERCENT = 100;
 type ModelState =
   | { status: "loading"; progress: number; text: string }
   | { status: "ready" }
-  | { status: "error"; message: string };
+  | { status: "error"; message: string; detail: string | null };
 
 /**
  * Formats a byte count for progress text.
@@ -142,7 +143,7 @@ function useLoad(
         update(READY);
       })
       .catch((error: unknown) => {
-        update({ status: "error", message: messageOf(error) });
+        update({ status: "error", ...explainLoadError(messageOf(error)) });
       });
     return () => {
       live = false;
