@@ -60,7 +60,9 @@ personal browser profile for app tests or screenshots.
   decoding is slow, so every output token counts.
 
 - The build stays static and base-path aware: no absolute `/…` URLs (use
-  `import.meta.env.BASE_URL`), hash routes only.
+  `import.meta.env.BASE_URL`), hash routes only. The one exception is
+  `index.html` asset paths that Vite rewrites to hashed, base-prefixed files,
+  such as the font preloads.
 
 - `@mlc-ai/web-llm` is imported dynamically so the home screen stays small.
   Cache inspection and cached-model warm-up wait for user interaction.

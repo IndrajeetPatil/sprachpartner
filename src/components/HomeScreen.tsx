@@ -136,15 +136,6 @@ function HomeScreen(
         inline corrections.
       </p>
 
-      {gpuProblem === null ? null : (
-        <p
-          role="alert"
-          className="mt-6 rounded-md border border-line bg-surface px-4 py-3 text-sm text-rust"
-        >
-          {gpuProblem}
-        </p>
-      )}
-
       <form
         className="mt-10 space-y-6"
         onSubmit={(event) => {
@@ -240,6 +231,17 @@ function HomeScreen(
             <Icon name="send" />
           </button>
         </div>
+        {/* The check resolves after first paint, so the notice sits under
+            the button it disables rather than above the form, which it
+            would push down. */}
+        {gpuProblem === null ? null : (
+          <p
+            role="alert"
+            className="rounded-md border border-line bg-surface px-4 py-3 text-sm text-rust"
+          >
+            {gpuProblem}
+          </p>
+        )}
         <p className="flex items-center gap-2 text-sm text-muted">
           <Icon
             name="lock"
