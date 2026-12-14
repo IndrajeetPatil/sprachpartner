@@ -218,13 +218,13 @@ importers:
         version: 4.3.2(@types/node@26.6.11)
       '@mintplex-labs/piper-tts-web':
         specifier: 1.0.5
-        version: 1.0.5(patch_hash=1aa295103337d38355177be0882a915c63c6008ea8e1ea97d86fa9bdb2618d64)(onnxruntime-web@1.31.0-dev.20260914-8d85527a0)
+        version: 1.0.5(patch_hash=1aa295103337d38355177be0882a915c63c6008ea8e1ea97d86fa9bdb2618d64)(onnxruntime-web@1.31.1)
       '@mlc-ai/web-llm':
         specifier: ^0.2.89
         version: 0.2.89
       onnxruntime-web:
-        specifier: 1.31.0-dev.20260914-8d85527a0
-        version: 1.31.0-dev.20260914-8d85527a0
+        specifier: 1.31.1
+        version: 1.31.1
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -1615,12 +1615,18 @@ packages:
   onnxruntime-common@1.31.0-dev.20260911-2a43ec07e:
     resolution: {integrity: sha512-gBuF6U32YErKIAt+yD7DeGBpjRxhJ1uJwako6ygjokSZULDU6Pd+KWComX8Tumk1hYVHRxjPj7mdMnD0ryAPOw==}
 
+  onnxruntime-common@1.31.1:
+    resolution: {integrity: sha512-F+nnYNiQtmNJ95V6R/isBJqiVpdANCrsMEg1OaF+Bkbl3GAtzWLR7Ng17Ld0QtYtYJyotOHPJzOQn1Y6PLZjpg==}
+
   onnxruntime-node@1.30.0:
     resolution: {integrity: sha512-twhs1C2C/BFkz1yc5OY0KIU2GUq6DURO7hD4bx5Q2Qy3nAMJwRXW8xU3NVczE29VA9lolLOYepoD8fjTGOfIqw==}
     os: [win32, darwin, linux]
 
   onnxruntime-web@1.31.0-dev.20260914-8d85527a0:
     resolution: {integrity: sha512-Iy7rtadoBgxS/LLvDr3QW38DB1PNXRnr0GJMcL0TAt7c9qjgVQl83UlGCVyeAnK2InpmW8Uc3PL8XIuqtDeF6g==}
+
+  onnxruntime-web@1.31.1:
+    resolution: {integrity: sha512-5GeH+bWQ+HxM10z7erGlsWqryrwMbSvm/1tkIsKTT48g0fI19VXVVC435t4t7VsPdSQeS7NmuZPXrQ73k82URw==}
 
   oxfmt@0.81.0:
     resolution: {integrity: sha512-EIuSGUDB9hoHgppuQzTKI3DI1UJzPFTUrf3GGPqSef1tbdY1UNHsy240cOsPDxHFdvW6PJLr3WHS2RG1qvnd8Q==}
@@ -2050,9 +2056,9 @@ snapshots:
 
   '@ls-lint/ls-lint@2.3.2': {}
 
-  '@mintplex-labs/piper-tts-web@1.0.5(patch_hash=1aa295103337d38355177be0882a915c63c6008ea8e1ea97d86fa9bdb2618d64)(onnxruntime-web@1.31.0-dev.20260914-8d85527a0)':
+  '@mintplex-labs/piper-tts-web@1.0.5(patch_hash=1aa295103337d38355177be0882a915c63c6008ea8e1ea97d86fa9bdb2618d64)(onnxruntime-web@1.31.1)':
     dependencies:
-      onnxruntime-web: 1.31.0-dev.20260914-8d85527a0
+      onnxruntime-web: 1.31.1
 
   '@mlc-ai/web-llm@0.2.89':
     dependencies:
@@ -2770,6 +2776,8 @@ snapshots:
 
   onnxruntime-common@1.31.0-dev.20260911-2a43ec07e: {}
 
+  onnxruntime-common@1.31.1: {}
+
   onnxruntime-node@1.30.0:
     dependencies:
       adm-zip: 0.6.1
@@ -2782,6 +2790,15 @@ snapshots:
       guid-typescript: 1.0.9
       long: 5.3.2
       onnxruntime-common: 1.31.0-dev.20260911-2a43ec07e
+      platform: 1.3.6
+      protobufjs: 7.6.6
+
+  onnxruntime-web@1.31.1:
+    dependencies:
+      flatbuffers: 25.9.23
+      guid-typescript: 1.0.9
+      long: 5.3.2
+      onnxruntime-common: 1.31.1
       platform: 1.3.6
       protobufjs: 7.6.6
 
