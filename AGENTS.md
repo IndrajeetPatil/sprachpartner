@@ -21,6 +21,7 @@ Load the matching local skill before working in its area:
 | Documentation artwork | [Documentation illustrations](.agents/skills/documentation-illustrations/SKILL.md), `DESIGN.md`, and `docs/illustrations.md` |
 | Browser exploration or QA | [Agent browser](.agents/skills/agent-browser/SKILL.md); use a fresh profile and synthetic data |
 | Frontend source PRs | [Frontend PR screenshots](.agents/skills/frontend-pr-screenshot/SKILL.md), even with no visible change; tooling-only changes are exempt |
+| Open issues | [Address issues](.github/prompts/address-issues.md) |
 | Review feedback | [Address review](.github/prompts/address-review.md) |
 | Dependency maintenance | [Update dependencies](.github/prompts/update-deps.md) |
 | Safe simplification | [Simplify codebase](.github/prompts/simplify-codebase.md) |
