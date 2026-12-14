@@ -29,11 +29,32 @@ failures without weakening checks.
 - Keep `PREK_VERSION` in `makefiles/hooks.mk` aligned with
   `minimum_prek_version` in `prek.toml` and the reusable prek workflow.
 
-- Preserve the Piper patch in `patches/` and its `patchedDependencies` entry.
-  Verify an upgrade still pins voice downloads and self-hosts runtime files;
-  do not drop the patch merely to make installation succeed. Keep the
-  WebLLM and Transformers declaration patches while upstream types require
-  them for `make typecheck` with `skipLibCheck: false`.
+## Patched dependencies
+
+`patches/` holds pnpm patches, each keyed to one exact version in
+`pnpm-workspace.yaml`'s `patchedDependencies`. Upgrading a patched package
+makes `pnpm install` fail on the now-unused patch. Every update run must
+re-justify each patch, not only runs that upgrade the patched package:
+
+1. Remove the patch file and its `patchedDependencies` entry, reinstall, and
+   run the patch's removal check below.
+
+2. If the check passes, keep the patch deleted and remove any comments,
+   README text, or tests that only existed for it.
+
+3. If it fails, regenerate the patch against the new version with
+   `pnpm patch <package>@<version>` and `pnpm patch-commit`, renaming the
+   file and entry to that version. Never drop a patch merely to make
+   installation succeed.
+
+| Patch | Why it exists | Remove when |
+| --- | --- | --- |
+| `@mintplex-labs/piper-tts-web` | Its `HF_BASE` is hard-coded to a third-party mirror on `main`; the patch points it at `VOICE_OPTION`'s repository and commit | Upstream, or a replacement library, accepts a pinned voice URL as an option; pass `VOICE_OPTION` through it, keep the base URL unit test in `src/lib/llmConfig.test.ts` meaningful, and confirm runtime files stay self-hosted |
+| `@mlc-ai/web-llm` | Its declarations reference `@webgpu/types`, which duplicates TypeScript's built-in DOM WebGPU types | `make typecheck` passes without it; do not install `@webgpu/types` instead, which conflicts with the DOM lib |
+| `@huggingface/transformers` | Processor subclasses override methods with incompatible return types | `make typecheck` passes without it, with `skipLibCheck: false` kept |
+
+Keep each patch minimal and declaration-only where possible. When adding one,
+add its row here with a concrete removal check.
 
 ## Model and runtime supply chain
 
