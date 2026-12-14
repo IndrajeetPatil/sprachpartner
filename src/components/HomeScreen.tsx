@@ -7,12 +7,6 @@ import {
   saveConversation,
 } from "../lib/db.ts";
 import { newId } from "../lib/ids.ts";
-import {
-  ASR_OPTIONS,
-  LLM_OPTIONS,
-  VOICE_OPTION,
-  formatSize,
-} from "../lib/models.ts";
 import { LEVELS, levelSchema } from "../lib/schemas.ts";
 import type { Conversation, Settings } from "../lib/schemas.ts";
 import { TOPICS } from "../lib/topics.ts";
@@ -20,6 +14,7 @@ import { warmUp } from "../lib/warmUp.ts";
 import { webGpuProblem } from "../lib/webgpu.ts";
 import { Icon } from "./Icon.tsx";
 import { ModelStorage } from "./ModelStorage.tsx";
+import { PracticeSettings } from "./PracticeSettings.tsx";
 import { go } from "./useRoute.ts";
 
 const DATE = new Intl.DateTimeFormat("en-GB", {
@@ -69,23 +64,20 @@ function HistoryRow(
   );
 }
 
-/**
- * Start a conversation or return to an earlier one.
- * @param props - Settings and their setter.
- * @returns The home screen.
- */
-function HomeScreen(
-  props: Readonly<{
-    settings: Settings;
-    onSettings: (settings: Settings) => void;
-  }>,
-): ReactElement {
-  const { settings, onSettings } = props;
-  const [topic, setTopic] = useState("");
-  const [history, setHistory] = useState<Conversation[]>([]);
-  const [gpuProblem, setGpuProblem] = useState<string | null>(null);
+/** How many topics show before "More topics". */
+const FEATURED_TOPICS = 4;
 
-  // Warm cached models on intent, keeping their runtimes off the initial load.
+type SettingsProps = Readonly<{
+  settings: Settings;
+  onSettings: (settings: Settings) => void;
+}>;
+
+/**
+ * Warms cached models on the first pointer or key press, keeping their
+ * runtimes off the initial load.
+ * @param settings - The learner's model choices.
+ */
+function useWarmOnIntent(settings: Settings): void {
   useEffect(() => {
     const warm = () => {
       window.removeEventListener("pointerdown", warm);
@@ -99,34 +91,263 @@ function HomeScreen(
       window.removeEventListener("keydown", warm);
     };
   }, [settings]);
+}
 
+/**
+ * Past conversations, kept in step with deletions.
+ * @returns The conversations and a delete handler.
+ */
+function useHistory() {
+  const [history, setHistory] = useState<Conversation[]>([]);
   useEffect(() => {
     void listConversations().then(setHistory);
-    void webGpuProblem().then(setGpuProblem);
   }, []);
-
-  const start = async () => {
-    const now = Date.now();
-    const conversation: Conversation = {
-      id: newId(),
-      topic: topic.trim(),
-      level: settings.level,
-      model: settings.llmModel,
-      createdAt: now,
-      updatedAt: now,
-      messages: [],
-    };
-    await saveConversation(conversation);
-    go({ name: "chat", id: conversation.id });
-  };
-
   const remove = async (id: string) => {
     await deleteConversation(id);
     setHistory(await listConversations());
   };
+  return { history, remove };
+}
 
-  const llm = LLM_OPTIONS.find((option) => option.id === settings.llmModel);
-  const asr = ASR_OPTIONS.find((option) => option.id === settings.asrModel);
+/**
+ * Why this browser cannot run the tutor, once checked.
+ * @returns The problem, or null when WebGPU works.
+ */
+function useGpuProblem(): string | null {
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    void webGpuProblem().then(setProblem);
+  }, []);
+  return problem;
+}
+
+/**
+ * Saves a new conversation and opens it.
+ * @param topic - The chosen topic, possibly empty.
+ * @param settings - Level and tutor model.
+ */
+async function startConversation(
+  topic: string,
+  settings: Settings,
+): Promise<void> {
+  const now = Date.now();
+  const conversation: Conversation = {
+    id: newId(),
+    topic: topic.trim(),
+    level: settings.level,
+    model: settings.llmModel,
+    createdAt: now,
+    updatedAt: now,
+    messages: [],
+  };
+  await saveConversation(conversation);
+  go({ name: "chat", id: conversation.id });
+}
+
+/**
+ * Topic buttons that fill in the topic field.
+ * @param props - Topics to offer, the current topic, and its setter.
+ * @returns The buttons.
+ */
+function TopicChoices(
+  props: Readonly<{
+    topics: readonly string[];
+    topic: string;
+    onTopic: (topic: string) => void;
+  }>,
+): ReactElement[] {
+  return props.topics.map((suggestion) => (
+    <button
+      key={suggestion}
+      type="button"
+      className="topic-choice"
+      aria-pressed={props.topic === suggestion}
+      onClick={() => props.onTopic(suggestion)}
+    >
+      {suggestion}
+    </button>
+  ));
+}
+
+/**
+ * The topic field with suggested topics.
+ * @param props - The current topic and its setter.
+ * @returns The topic picker.
+ */
+function TopicPicker(
+  props: Readonly<{ topic: string; onTopic: (topic: string) => void }>,
+): ReactElement {
+  return (
+    <div>
+      <label
+        htmlFor="topic"
+        className="block font-semibold"
+      >
+        Worüber möchtest du sprechen?
+      </label>
+      <p
+        id="topic-help"
+        className="mt-1 text-sm text-muted"
+      >
+        Choose a topic, or leave it to your tutor.
+      </p>
+      <input
+        id="topic"
+        aria-describedby="topic-help"
+        className="input mt-2 w-full"
+        placeholder="z. B. mein letzter Urlaub"
+        value={props.topic}
+        maxLength={120}
+        onChange={(event) => props.onTopic(event.target.value)}
+      />
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+        <TopicChoices
+          topics={TOPICS.slice(0, FEATURED_TOPICS)}
+          topic={props.topic}
+          onTopic={props.onTopic}
+        />
+      </div>
+      <details className="mt-2">
+        <summary className="disclosure-label w-fit text-sm">
+          More topics
+        </summary>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          <TopicChoices
+            topics={TOPICS.slice(FEATURED_TOPICS)}
+            topic={props.topic}
+            onTopic={props.onTopic}
+          />
+        </div>
+      </details>
+    </div>
+  );
+}
+
+/**
+ * The level picker and start button, with any WebGPU problem beneath.
+ * @param props - Settings, their setter, and the WebGPU problem.
+ * @returns The start row.
+ */
+function StartRow(
+  props: SettingsProps & Readonly<{ gpuProblem: string | null }>,
+): ReactElement {
+  const { settings, onSettings, gpuProblem } = props;
+  return (
+    <>
+      <div className="flex flex-wrap items-end gap-3 sm:gap-4">
+        <label className="block w-20 sm:w-28">
+          <span className="block text-sm font-semibold">Niveau</span>
+          <select
+            className="select mt-2 w-full"
+            aria-label="Niveau · Level"
+            value={settings.level}
+            onChange={(event) =>
+              onSettings({
+                ...settings,
+                level: levelSchema.parse(event.target.value),
+              })
+            }
+          >
+            {LEVELS.map((level) => (
+              <option
+                key={level}
+                value={level}
+              >
+                {level}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="submit"
+          className="btn btn-primary text-sm sm:text-base"
+          disabled={gpuProblem !== null}
+        >
+          Gespräch beginnen
+          <Icon name="send" />
+        </button>
+      </div>
+      {/* The check resolves after first paint, so the notice sits under
+          the button it disables rather than above the form, which it
+          would push down. */}
+      {gpuProblem === null ? null : (
+        <p
+          role="alert"
+          className="rounded-md border border-line bg-surface px-4 py-3 text-sm text-rust"
+        >
+          {gpuProblem}
+        </p>
+      )}
+    </>
+  );
+}
+
+/**
+ * The on-device promise, linking to the privacy page.
+ * @returns The note.
+ */
+function PrivacyNote(): ReactElement {
+  return (
+    <p className="flex items-center gap-2 text-sm text-muted">
+      <Icon
+        name="lock"
+        size="md"
+      />
+      <span>
+        Nothing you say or type leaves this device.{" "}
+        <a
+          className="link"
+          href="#/datenschutz"
+        >
+          Privacy
+        </a>
+      </span>
+    </p>
+  );
+}
+
+/**
+ * Earlier conversations, newest first.
+ * @param props - Conversations and the delete handler.
+ * @returns The list, or null when there are none.
+ */
+function History(
+  props: Readonly<{
+    history: readonly Conversation[];
+    onDelete: (id: string) => void;
+  }>,
+): ReactElement | null {
+  if (props.history.length === 0) {
+    return null;
+  }
+  return (
+    <section className="mt-14">
+      <div className="rule-ticks mb-6" />
+      <h2 className="text-heading">Bisherige Gespräche</h2>
+      <ul className="mt-3">
+        {props.history.map((conversation) => (
+          <HistoryRow
+            key={conversation.id}
+            conversation={conversation}
+            onDelete={props.onDelete}
+          />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * Start a conversation or return to an earlier one.
+ * @param props - Settings and their setter.
+ * @returns The home screen.
+ */
+function HomeScreen(props: SettingsProps): ReactElement {
+  const { settings, onSettings } = props;
+  const [topic, setTopic] = useState("");
+  const { history, remove } = useHistory();
+  const gpuProblem = useGpuProblem();
+  useWarmOnIntent(settings);
 
   return (
     <div className="py-10">
@@ -140,239 +361,29 @@ function HomeScreen(
         className="mt-10 space-y-6"
         onSubmit={(event) => {
           event.preventDefault();
-          void start();
+          void startConversation(topic, settings);
         }}
       >
-        <div>
-          <label
-            htmlFor="topic"
-            className="block font-semibold"
-          >
-            Worüber möchtest du sprechen?
-          </label>
-          <p
-            id="topic-help"
-            className="mt-1 text-sm text-muted"
-          >
-            Choose a topic, or leave it to your tutor.
-          </p>
-          <input
-            id="topic"
-            aria-describedby="topic-help"
-            className="input mt-2 w-full"
-            placeholder="z. B. mein letzter Urlaub"
-            value={topic}
-            maxLength={120}
-            onChange={(event) => setTopic(event.target.value)}
-          />
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-            {TOPICS.slice(0, 4).map((suggestion) => (
-              <button
-                key={suggestion}
-                type="button"
-                className="topic-choice"
-                aria-pressed={topic === suggestion}
-                onClick={() => setTopic(suggestion)}
-              >
-                {suggestion}
-              </button>
-            ))}
-          </div>
-          <details className="mt-2">
-            <summary className="disclosure-label w-fit text-sm">
-              More topics
-            </summary>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-              {TOPICS.slice(4).map((suggestion) => (
-                <button
-                  key={suggestion}
-                  type="button"
-                  className="topic-choice"
-                  aria-pressed={topic === suggestion}
-                  onClick={() => setTopic(suggestion)}
-                >
-                  {suggestion}
-                </button>
-              ))}
-            </div>
-          </details>
-        </div>
-
-        <div className="flex flex-wrap items-end gap-3 sm:gap-4">
-          <label className="block w-20 sm:w-28">
-            <span className="block text-sm font-semibold">Niveau</span>
-            <select
-              className="select mt-2 w-full"
-              aria-label="Niveau · Level"
-              value={settings.level}
-              onChange={(event) =>
-                onSettings({
-                  ...settings,
-                  level: levelSchema.parse(event.target.value),
-                })
-              }
-            >
-              {LEVELS.map((level) => (
-                <option
-                  key={level}
-                  value={level}
-                >
-                  {level}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="submit"
-            className="btn btn-primary text-sm sm:text-base"
-            disabled={gpuProblem !== null}
-          >
-            Gespräch beginnen
-            <Icon name="send" />
-          </button>
-        </div>
-        {/* The check resolves after first paint, so the notice sits under
-            the button it disables rather than above the form, which it
-            would push down. */}
-        {gpuProblem === null ? null : (
-          <p
-            role="alert"
-            className="rounded-md border border-line bg-surface px-4 py-3 text-sm text-rust"
-          >
-            {gpuProblem}
-          </p>
-        )}
-        <p className="flex items-center gap-2 text-sm text-muted">
-          <Icon
-            name="lock"
-            size="md"
-          />
-          <span>
-            Nothing you say or type leaves this device.{" "}
-            <a
-              className="link"
-              href="#/datenschutz"
-            >
-              Privacy
-            </a>
-          </span>
-        </p>
-
-        <details className="settings-disclosure">
-          <summary className="disclosure-label">
-            <span className="inline-flex items-center gap-2">
-              <Icon name="settings" />
-              Practice settings
-            </span>
-          </summary>
-          <p className="mt-3 text-sm text-muted">
-            Models download only after you confirm. Then they run from this
-            browser’s cache.
-          </p>
-
-          <div className="mt-5 grid gap-5 sm:grid-cols-2">
-            <label className="block">
-              <span className="block font-semibold">Tutor model</span>
-              <select
-                className="select mt-2 w-full"
-                value={settings.llmModel}
-                onChange={(event) =>
-                  onSettings({ ...settings, llmModel: event.target.value })
-                }
-              >
-                {LLM_OPTIONS.map((option) => (
-                  <option
-                    key={option.id}
-                    value={option.id}
-                  >
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-              <span className="mt-1 block text-[13px] text-muted">
-                {llm?.note}, {formatSize(llm?.downloadMb ?? 0)}
-              </span>
-            </label>
-            <label className="block">
-              <span className="block font-semibold">Speech recogniser</span>
-              <select
-                className="select mt-2 w-full"
-                value={settings.asrModel}
-                onChange={(event) =>
-                  onSettings({ ...settings, asrModel: event.target.value })
-                }
-              >
-                {ASR_OPTIONS.map((option) => (
-                  <option
-                    key={option.id}
-                    value={option.id}
-                  >
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-              <span className="mt-1 block text-[13px] text-muted">
-                {asr?.note}, {formatSize(asr?.downloadMb ?? 0)}
-              </span>
-            </label>
-          </div>
-
-          <div className="mt-5 grid gap-5 sm:grid-cols-2">
-            <label className="block">
-              <span className="block font-semibold">Tutor's voice</span>
-              <select
-                className="select mt-2 w-full"
-                value={settings.voice}
-                onChange={(event) =>
-                  onSettings({
-                    ...settings,
-                    voice:
-                      event.target.value === "system" ? "system" : "natural",
-                  })
-                }
-              >
-                <option value="natural">Thorsten (natural)</option>
-                <option value="system">System voice</option>
-              </select>
-              <span className="mt-1 block text-[13px] text-muted">
-                {settings.voice === "natural"
-                  ? `Neural German voice, ${formatSize(VOICE_OPTION.downloadMb)}`
-                  : "This device's built-in voice; no download, robotic"}
-              </span>
-            </label>
-            <label className="flex min-h-11 items-center gap-3 self-center">
-              <input
-                type="checkbox"
-                className="size-4 accent-accent"
-                checked={settings.speakReplies}
-                onChange={(event) =>
-                  onSettings({
-                    ...settings,
-                    speakReplies: event.target.checked,
-                  })
-                }
-              />
-              Read every reply aloud automatically
-            </label>
-          </div>
-        </details>
+        <TopicPicker
+          topic={topic}
+          onTopic={setTopic}
+        />
+        <StartRow
+          settings={settings}
+          onSettings={onSettings}
+          gpuProblem={gpuProblem}
+        />
+        <PrivacyNote />
+        <PracticeSettings
+          settings={settings}
+          onSettings={onSettings}
+        />
       </form>
 
-      {history.length === 0 ? null : (
-        <section className="mt-14">
-          <div className="rule-ticks mb-6" />
-          <h2 className="text-heading">Bisherige Gespräche</h2>
-          <ul className="mt-3">
-            {history.map((conversation) => (
-              <HistoryRow
-                key={conversation.id}
-                conversation={conversation}
-                onDelete={(id) => void remove(id)}
-              />
-            ))}
-          </ul>
-        </section>
-      )}
+      <History
+        history={history}
+        onDelete={(id) => void remove(id)}
+      />
       <ModelStorage />
     </div>
   );
