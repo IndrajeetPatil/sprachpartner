@@ -83,8 +83,8 @@ Install the [Vite+](https://viteplus.dev) CLI, then:
 
 The tooling policy follows [Einbürgerungstest](https://github.com/IndrajeetPatil/einbuergerungstest),
 with app-specific model/runtime settings, coverage floors, CSS measurements,
-and Fallow entry points. Existing Fallow findings are recorded in committed
-baselines; new findings and baseline growth fail the checks. The Oxlint
+and Fallow entry points. Fallow runs without baselines, so any finding fails
+the checks. The Oxlint
 categories remain correctness, suspicious, and performance; adopting the reference's additional
 style and complexity rules requires a separate application refactor. The
 standalone TypeScript check keeps dependency declaration checking enabled,

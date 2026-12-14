@@ -16,31 +16,3 @@ concurrency:
 jobs:
   frontend-qa:
     uses: IndrajeetPatil/workflows/.github/workflows/frontend-qa.yaml@1eed36835d5c28e0ebf29957e7cac7f8b6640c92 # v3.0.2
-
-  baseline-guard:
-    name: Fallow baseline guard
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Install Vite+
-        uses: voidzero-dev/setup-vp@3496cbd4e491436c9ab28d631857a07692cf5a74 # v1.23.0
-        with:
-          node-version-file: .node-version
-          cache: true
-          cache-toolchain: true
-          run-install: |
-            args: [--frozen-lockfile]
-
-      - name: Prevent baseline growth
-        env:
-          BASE_REF: ${{ github.event.pull_request.base.sha || github.sha }}
-        run: |
-          vp run test:unit
-          vp exec fallow --fail-on-issues --coverage coverage --baseline-mode identity \
-            --fail-on-baseline-growth --baseline-base "$BASE_REF"
