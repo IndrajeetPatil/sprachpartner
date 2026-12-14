@@ -70,7 +70,10 @@ const SECTIONS: readonly { heading: string; body: ReactNode }[] = [
         <ExternalLink href="https://www.indrapatil.com/privacy/">
           privacy notice
         </ExternalLink>{" "}
-        has the details. The app works the same if your browser blocks it.
+        has the details. The app works the same if your browser blocks it. While
+        a conversation is open, the app also checks this site for updates once a
+        minute and when the tab becomes visible. These requests contain no
+        conversation text.
       </>
     ),
   },

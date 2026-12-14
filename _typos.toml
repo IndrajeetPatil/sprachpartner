@@ -26,6 +26,8 @@ synchronize = "synchronize"
 normalized_clone_fingerprints = "normalized_clone_fingerprints"
 
 [default.extend-words]
+# German example sentences in documentation.
+ist = "ist"
 # CSS and DOM names mandate American English.
 color = "color"
 colors = "colors"

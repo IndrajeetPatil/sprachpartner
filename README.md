@@ -9,7 +9,7 @@ red, corrections in green, likely mispronunciations underlined.
 > Everything you say stays on your device. Speech recognition, the language
 > model, and storage all live in the browser; nothing you say or type is sent
 > anywhere. The network carries only the one-off model download and, as on the
-> rest of indrapatil.com, Google Analytics visit counts. The in-app
+> rest of indrapatil.com, Google Analytics visit counts, plus checks of this site for app updates. The in-app
 > [privacy page](https://www.indrapatil.com/sprachpartner/#/datenschutz) has
 > the details.
 
@@ -41,6 +41,8 @@ retry without asking the tutor for another reply.
 
 ![Timeline of one turn: you speak or type, see the live transcript, and send; the GPU queue streams the tutor reply and then runs the correction check; the voice worker synthesises the reply sentence by sentence and plays it.](docs/images/turn-lifecycle.webp)
 
+![A short article correction preserves the second sentence. Unusable responses and timeouts leave the original message unchecked with a Check again action.](docs/images/corrections.webp)
+
 Each conversation shows the model for replies, corrections, and translations,
 the speech recogniser, and the selected voice. Reopening it uses those choices.
 Older conversations use your current settings for speech choices marked
@@ -61,6 +63,15 @@ Python compiled to WebAssembly is far slower than WebGPU.
 - Roughly 4 GB of free GPU memory for the default model (Apple silicon Macs
   and most discrete GPUs). The first conversation downloads about 3.5 GB,
   which the browser then caches.
+
+## Website updates
+
+An open conversation keeps running its current version. While the tab is visible,
+the app checks this site for updates once a minute and when you return to it.
+A **New version available** notice offers **Refresh** between turns, once replies,
+checks, translations, and recording have finished and the answer box is empty.
+Refreshing restores saved conversations and keeps cached model files. It is
+always your choice. Update checks contain no conversation content.
 
 ## Model storage
 
