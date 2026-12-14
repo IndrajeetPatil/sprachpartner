@@ -18,4 +18,4 @@ type TtsResponse =
   | { type: "audio"; id: number; wav: Blob }
   | { type: "error"; id: number | null; message: string };
 
-export type { TtsAssets, TtsRequest, TtsResponse };
+export type { TtsRequest, TtsResponse };

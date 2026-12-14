@@ -2,20 +2,13 @@
 import type { AsrRequest, AsrResponse } from "./asrProtocol.ts";
 import { asrOption } from "./models.ts";
 import { cleanTranscript } from "./transcript.ts";
-
-interface LoadProgress {
-  progress: number;
-  loaded: number;
-  total: number;
-}
+import { settle, waitForLoad } from "./workerClient.ts";
+import type { LoadProgress, Pending } from "./workerClient.ts";
 
 let worker: Worker | null = null;
 let nextId = 1;
 let busy = false;
-const pending = new Map<
-  number,
-  { resolve: (text: string) => void; reject: (error: Error) => void }
->();
+const pending = new Map<number, Pending<string>>();
 let loading: {
   model: string;
   promise: Promise<void>;
@@ -62,25 +55,18 @@ async function loadAsr(
     loading.onProgress = onProgress;
     return loading.promise;
   }
-  const target = getWorker();
-  const promise = new Promise<void>((resolve, reject) => {
-    const listener = (event: MessageEvent<AsrResponse>) => {
-      const message = event.data;
-      if (message.type === "progress") {
-        loading?.onProgress(message);
-      } else if (message.type === "ready") {
-        target.removeEventListener("message", listener);
-        ready = model;
-        loading = null;
-        resolve();
-      } else if (message.type === "error" && message.id === null) {
-        target.removeEventListener("message", listener);
-        loading = null;
-        reject(new Error(message.message));
-      }
-    };
-    target.addEventListener("message", listener);
-  });
+  const promise = waitForLoad(getWorker(), (progress) =>
+    loading?.onProgress(progress),
+  ).then(
+    () => {
+      ready = model;
+      loading = null;
+    },
+    (error: unknown) => {
+      loading = null;
+      throw error;
+    },
+  );
   loading = { model, promise, onProgress };
   const { revision, encoder } = asrOption(model);
   send({ type: "load", model, revision, encoder });
@@ -94,11 +80,9 @@ async function loadAsr(
 function onResult(event: MessageEvent<AsrResponse>): void {
   const message = event.data;
   if (message.type === "result") {
-    pending.get(message.id)?.resolve(cleanTranscript(message.text));
-    pending.delete(message.id);
+    settle(pending, message.id, { value: cleanTranscript(message.text) });
   } else if (message.type === "error" && message.id !== null) {
-    pending.get(message.id)?.reject(new Error(message.message));
-    pending.delete(message.id);
+    settle(pending, message.id, { error: message.message });
   }
 }
 
@@ -142,4 +126,3 @@ function asrReady(model: string): boolean {
 }
 
 export { loadAsr, transcribe, isTranscribing, asrReady };
-export type { LoadProgress };

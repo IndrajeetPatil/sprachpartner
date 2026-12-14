@@ -10,7 +10,7 @@ type AsrRequest =
   | { type: "transcribe"; id: number; audio: Float32Array };
 
 type AsrResponse =
-  | { type: "progress"; progress: number; loaded: number; total: number }
+  | { type: "progress"; loaded: number; total: number }
   | { type: "ready" }
   | { type: "result"; id: number; text: string }
   | { type: "error"; id: number | null; message: string };

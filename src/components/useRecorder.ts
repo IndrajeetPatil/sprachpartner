@@ -116,4 +116,3 @@ function useRecorder(onTranscript: (text: string) => void): UseRecorder {
 }
 
 export { useRecorder };
-export type { RecorderState };

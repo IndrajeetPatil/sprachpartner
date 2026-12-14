@@ -34,4 +34,4 @@ function applyTheme(theme: Theme): void {
   }
 }
 
-export { STORAGE_KEY, preferredTheme, applyTheme };
+export { preferredTheme, applyTheme };

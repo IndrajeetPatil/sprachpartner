@@ -169,4 +169,4 @@ function canSpeak(natural: boolean): boolean {
   return (natural && voiceReady()) || germanVoice() !== null;
 }
 
-export { speak, stopSpeaking, canSpeak, prefetchSpeech };
+export { speak, canSpeak, prefetchSpeech };

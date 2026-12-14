@@ -96,11 +96,11 @@ function useModels(
       return undefined;
     }
     let live = true;
-    loadAsr(asrModel, ({ progress, loaded, total }) => {
+    loadAsr(asrModel, ({ loaded, total }) => {
       if (live) {
         setAsr({
           status: "loading",
-          progress,
+          progress: loaded / Math.max(total, 1),
           text: `Downloading speech recogniser: ${megabytes(loaded)} of ${megabytes(total)}`,
         });
       }

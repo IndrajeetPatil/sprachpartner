@@ -191,4 +191,3 @@ export {
   storagePersisted,
   connection,
 };
-export type { Connection };

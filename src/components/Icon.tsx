@@ -56,4 +56,3 @@ function Icon(
 }
 
 export { Icon };
-export type { IconName };

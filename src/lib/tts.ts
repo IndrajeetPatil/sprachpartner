@@ -4,6 +4,8 @@ import piperWasm from "@diffusionstudio/piper-wasm/build/piper_phonemize.wasm?ur
 import onnxWasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 
 import type { TtsRequest, TtsResponse } from "./ttsProtocol.ts";
+import { settle, waitForLoad } from "./workerClient.ts";
+import type { Pending } from "./workerClient.ts";
 
 /** Thorsten, the best-rated German Piper voice. */
 const VOICE = "de_DE-thorsten-high";
@@ -13,10 +15,7 @@ let loading: Promise<void> | null = null;
 let progressListener: (progress: number) => void = () => {};
 let ready = false;
 let nextId = 1;
-const pending = new Map<
-  number,
-  { resolve: (wav: Blob) => void; reject: (error: Error) => void }
->();
+const pending = new Map<number, Pending<Blob>>();
 
 /**
  * Routes worker messages to the speak promises waiting for them.
@@ -25,11 +24,9 @@ const pending = new Map<
 function onMessage(event: MessageEvent<TtsResponse>): void {
   const message = event.data;
   if (message.type === "audio") {
-    pending.get(message.id)?.resolve(message.wav);
-    pending.delete(message.id);
+    settle(pending, message.id, { value: message.wav });
   } else if (message.type === "error" && message.id !== null) {
-    pending.get(message.id)?.reject(new Error(message.message));
-    pending.delete(message.id);
+    settle(pending, message.id, { error: message.message });
   }
 }
 
@@ -67,32 +64,28 @@ async function loadVoice(
     return;
   }
   progressListener = onProgress;
-  const target = getWorker();
-  loading ??= new Promise<void>((resolve, reject) => {
-    const listener = (event: MessageEvent<TtsResponse>) => {
-      const message = event.data;
-      if (message.type === "progress" && message.total > 0) {
-        progressListener(message.loaded / message.total);
-      } else if (message.type === "ready") {
-        target.removeEventListener("message", listener);
-        ready = true;
-        resolve();
-      } else if (message.type === "error" && message.id === null) {
-        target.removeEventListener("message", listener);
-        loading = null;
-        reject(new Error(message.message));
-      }
-    };
-    target.addEventListener("message", listener);
-    send({
-      type: "load",
-      voice: VOICE,
-      assets: {
-        onnxWasm: new URL(onnxWasm, location.href).href,
-        piperWasm: new URL(piperWasm, location.href).href,
-        piperData: new URL(piperData, location.href).href,
-      },
-    });
+  if (loading !== null) {
+    return loading;
+  }
+  loading = waitForLoad(getWorker(), ({ loaded, total }) =>
+    progressListener(loaded / Math.max(total, 1)),
+  ).then(
+    () => {
+      ready = true;
+    },
+    (error: unknown) => {
+      loading = null;
+      throw error;
+    },
+  );
+  send({
+    type: "load",
+    voice: VOICE,
+    assets: {
+      onnxWasm: new URL(onnxWasm, location.href).href,
+      piperWasm: new URL(piperWasm, location.href).href,
+      piperData: new URL(piperData, location.href).href,
+    },
   });
   return loading;
 }
@@ -119,4 +112,4 @@ async function synthesise(text: string): Promise<Blob> {
   });
 }
 
-export { VOICE, loadVoice, voiceReady, synthesise };
+export { loadVoice, voiceReady, synthesise };

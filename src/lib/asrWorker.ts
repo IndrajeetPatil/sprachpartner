@@ -38,7 +38,6 @@ function onProgress(info: ProgressInfo): void {
   if (info.status === "progress_total") {
     post({
       type: "progress",
-      progress: info.progress / 100,
       loaded: info.loaded,
       total: info.total,
     });
