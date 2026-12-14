@@ -113,7 +113,16 @@ async function getConversation(id: string): Promise<Conversation | null> {
  * @param conversation - Conversation to store.
  */
 async function saveConversation(conversation: Conversation): Promise<void> {
-  await done((await store(CONVERSATIONS, "readwrite")).put(conversation));
+  const target = await store(CONVERSATIONS, "readwrite");
+  // A put can succeed before the browser aborts the transaction at commit.
+  await new Promise<void>((resolve, reject) => {
+    const { transaction } = target;
+    transaction.addEventListener("complete", () => resolve());
+    transaction.addEventListener("abort", () =>
+      reject(transaction.error ?? new Error("Could not save the conversation")),
+    );
+    target.put(conversation);
+  });
 }
 
 /**

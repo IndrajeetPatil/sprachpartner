@@ -3,12 +3,7 @@ import type { RefObject } from "react";
 
 import { addVocabulary, getConversation, saveConversation } from "../lib/db.ts";
 import { newId } from "../lib/ids.ts";
-import {
-  checkSentence,
-  interrupt,
-  streamReply,
-  translate,
-} from "../lib/llm.ts";
+import { checkSentence, streamReply, translate } from "../lib/llm.ts";
 import type {
   Conversation,
   Feedback,
@@ -19,20 +14,23 @@ import { prefetchSpeech, speak } from "../lib/speech.ts";
 import { useLatest } from "./useLatest.ts";
 
 type Voice = "natural" | "system" | null;
-type Update = (
-  change: (current: Conversation) => Conversation,
-) => Promise<void>;
+type Update = (change: (current: Conversation) => Conversation) => void;
 type Latest = RefObject<Conversation | null>;
+
+type Phase = "queued" | "running";
+type Checks = ReadonlyMap<string, Phase>;
+type Translation = { phase: Phase; text: string } | { phase: "failed" };
 
 interface Chat {
   /** The tutor is writing; the learner waits for the question. */
   replying: boolean;
+  queued: boolean;
   /** The tutor's reply as it streams in. */
   draft: string;
-  /** Ids of learner messages whose correction check is still running. */
-  checking: ReadonlySet<string>;
-  /** Translations in progress, by message id; empty until text arrives. */
-  translating: Readonly<Record<string, string>>;
+  /** Pending correction checks by learner message. */
+  checking: Checks;
+  /** Pending and failed translations by tutor message. */
+  translating: Readonly<Record<string, Translation>>;
   error: string | null;
   recheck: (message: Message) => void;
   send: (text: string, source: "voice" | "typed") => void;
@@ -132,31 +130,6 @@ function learnerMessage(text: string, source: "voice" | "typed"): Message {
 }
 
 /**
- * Streams a tutor reply to the conversation so far.
- * @param current - The conversation.
- * @param onDraft - Receives the reply as it grows.
- * @param prefetch - Whether to start synthesising speech while it streams.
- * @returns The finished reply.
- */
-async function streamTutorReply(
-  current: Conversation,
-  onDraft: (partial: string) => void,
-  prefetch: boolean,
-): Promise<string> {
-  return streamReply(
-    current.topic,
-    current.level,
-    current.messages,
-    (partial) => {
-      onDraft(partial);
-      if (prefetch) {
-        prefetchSpeech(partial, false);
-      }
-    },
-  );
-}
-
-/**
  * A record without one key.
  * @param record - The record.
  * @param key - The key to drop.
@@ -195,26 +168,34 @@ function tutorMessage(text: string): Message {
   return { id: newId(), role: "tutor", text, at: Date.now() };
 }
 
-/**
- * Streams one tutor reply, saves it, and reads it aloud.
- * @param current - The conversation so far.
- * @param onDraft - Receives the reply as it streams.
- * @param update - Saves changes to the conversation.
- * @param voice - The latest voice choice.
- */
+interface ReplyRun {
+  signal: AbortSignal;
+  onStart: () => void;
+  onDraft: (text: string) => void;
+}
+
+/** Ignore any remaining chunks when a stopped generation drains. */
 async function answer(
   current: Conversation,
-  onDraft: (text: string) => void,
+  run: ReplyRun,
   update: Update,
   voice: RefObject<Voice>,
 ): Promise<void> {
-  const text = await streamTutorReply(
-    current,
-    onDraft,
-    voice.current === "natural",
-  );
+  const text = await streamReply({
+    topic: current.topic,
+    level: current.level,
+    messages: current.messages,
+    signal: run.signal,
+    onStart: run.onStart,
+    onText: (partial) => {
+      if (run.signal.aborted) return;
+      run.onDraft(partial);
+      if (voice.current === "natural") prefetchSpeech(partial, false);
+    },
+  });
+  if (run.signal.aborted) return;
   const message = tutorMessage(text);
-  await update((base) => appendMessage(base, message));
+  update((base) => appendMessage(base, message));
   readAloud(text, voice.current);
 }
 
@@ -232,6 +213,7 @@ async function assess(
   level: Conversation["level"],
   latest: Latest,
   update: Update,
+  onStart: () => void,
 ): Promise<void> {
   const feedback = await checkSentence(
     learner.text,
@@ -239,8 +221,9 @@ async function assess(
     learner.source ?? "typed",
     level,
     learner.unchecked === true,
+    onStart,
   );
-  await update((base) =>
+  update((base) =>
     changeMessage(base, learner.id, (message) =>
       typeof feedback === "string"
         ? { ...message, unchecked: true, checkFailure: feedback }
@@ -264,8 +247,11 @@ function useConversation(id: string) {
   // Actions read the latest conversation, not a render's closure.
   const latest = useRef<Conversation | null>(null);
 
+  const [saving, setSaving] = useState(0);
+  const [saveFailed, setSaveFailed] = useState(false);
+
   /** Applies a change to the latest conversation and saves it. */
-  const update: Update = async (change) => {
+  const update: Update = (change) => {
     const current = latest.current;
     if (current === null) {
       return;
@@ -273,7 +259,12 @@ function useConversation(id: string) {
     const next = change(current);
     latest.current = next;
     setConversation(next);
-    await saveConversation(next);
+    // IndexedDB serialises writes. Inference need not wait for disk.
+    setSaving((count) => count + 1);
+    saveConversation(next)
+      .then(() => setSaveFailed(false))
+      .catch(() => setSaveFailed(true))
+      .finally(() => setSaving((count) => count - 1));
   };
 
   useEffect(() => {
@@ -295,7 +286,7 @@ function useConversation(id: string) {
     };
   }, [id]);
 
-  return { conversation, latest, update };
+  return { conversation, latest, update, saving: saving > 0, saveFailed };
 }
 
 /**
@@ -306,28 +297,50 @@ function useConversation(id: string) {
  * @returns Reply state and the action that asks for a reply.
  */
 function useReply(latest: Latest, update: Update, voice: Voice) {
-  const [replying, setReplying] = useState(false);
+  const [phase, setPhase] = useState<Phase | null>(null);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const active = useRef<AbortController | null>(null);
   const voiceRef = useLatest(voice);
 
+  const reset = () => {
+    active.current = null;
+    setPhase(null);
+    setDraft("");
+  };
+  const stop = () => {
+    active.current?.abort();
+    reset();
+  };
   const reply = async () => {
     const current = latest.current;
-    if (current === null) {
-      return;
-    }
+    if (current === null || active.current !== null) return;
+    const controller = new AbortController();
+    active.current = controller;
     setError(null);
-    setReplying(true);
-    setDraft("");
-    await answer(current, setDraft, update, voiceRef)
-      .catch((caught: unknown) => setError(messageOf(caught)))
+    setPhase("queued");
+    const run: ReplyRun = {
+      signal: controller.signal,
+      onDraft: setDraft,
+      onStart: () => setPhase("running"),
+    };
+    await answer(current, run, update, voiceRef)
+      .catch((caught: unknown) => {
+        if (!controller.signal.aborted) setError(messageOf(caught));
+      })
       .finally(() => {
-        setReplying(false);
-        setDraft("");
+        if (!controller.signal.aborted) reset();
       });
   };
 
-  return { replying, draft, error, setError, reply };
+  return {
+    replying: phase !== null,
+    queued: phase === "queued",
+    draft,
+    error,
+    reply,
+    stop,
+  };
 }
 
 /**
@@ -337,15 +350,19 @@ function useReply(latest: Latest, update: Update, voice: Voice) {
  * @returns Ids being checked and the check action.
  */
 function useCheck(latest: Latest, update: Update) {
-  const [checking, setChecking] = useState<ReadonlySet<string>>(new Set());
+  const [checking, setChecking] = useState<Checks>(new Map());
 
   const check = async (
     learner: Message,
     tutorText: string,
     level: Conversation["level"],
   ) => {
-    setChecking((ids) => new Set(ids).add(learner.id));
-    await assess(learner, tutorText, level, latest, update)
+    const mark = (phase: Phase) =>
+      setChecking((ids) => new Map(ids).set(learner.id, phase));
+    mark("queued");
+    await assess(learner, tutorText, level, latest, update, () =>
+      mark("running"),
+    )
       .catch(() => console.warn("Could not save the correction check."))
       .finally(() => setChecking((ids) => withoutId(ids, learner.id)));
   };
@@ -366,13 +383,13 @@ function useCheck(latest: Latest, update: Update) {
 }
 
 /**
- * A set without one id.
- * @param ids - The set.
+ * A map without one id.
+ * @param ids - The pending checks.
  * @param id - The id to drop.
  * @returns A copy without it.
  */
-function withoutId(ids: ReadonlySet<string>, id: string): Set<string> {
-  const next = new Set(ids);
+function withoutId(ids: Checks, id: string): Checks {
+  const next = new Map(ids);
   next.delete(id);
   return next;
 }
@@ -381,37 +398,37 @@ function withoutId(ids: ReadonlySet<string>, id: string): Set<string> {
  * Translates tutor messages into English on request.
  * @param latest - The latest conversation.
  * @param update - Saves changes to it.
- * @param onError - Reports a failed translation.
- * @returns Translations in progress and the translate action.
+ * @returns Translations by message, including failures that can be retried.
  */
-function useTranslations(
-  latest: Latest,
-  update: Update,
-  onError: (message: string) => void,
-) {
-  const [translating, setTranslating] = useState<Record<string, string>>({});
+function useTranslations(latest: Latest, update: Update) {
+  const [translating, setTranslating] = useState<Record<string, Translation>>(
+    {},
+  );
 
   const translateMessage = (messageId: string) => {
     const target = latest.current?.messages.find(
       (message) => message.id === messageId,
     );
-    if (target === undefined) {
-      return;
-    }
-    const progress = (partial: string) =>
-      setTranslating((all) => ({ ...all, [messageId]: partial }));
-    progress("");
-    translate(target.text, progress)
-      .then(async (translation) =>
+    if (target === undefined) return;
+    const mark = (value: Translation) =>
+      setTranslating((all) => ({ ...all, [messageId]: value }));
+    const progress = (text: string) => mark({ phase: "running", text });
+    mark({ phase: "queued", text: "" });
+    translate(target.text, progress, () => progress(""))
+      .then((translation) => {
+        if (translation === "") {
+          mark({ phase: "failed" });
+          return;
+        }
         update((base) =>
           changeMessage(base, messageId, (message) => ({
             ...message,
             translation,
           })),
-        ),
-      )
-      .catch((caught: unknown) => onError(messageOf(caught)))
-      .finally(() => setTranslating((all) => withoutKey(all, messageId)));
+        );
+        setTranslating((all) => withoutKey(all, messageId));
+      })
+      .catch(() => mark({ phase: "failed" }));
   };
 
   return { translating, translateMessage };
@@ -439,7 +456,7 @@ function useOpening(
 }
 
 /**
- * Sends a learner message: saves it, then asks for a reply and a check.
+ * Saves a learner message while the reply and correction run.
  * @param latest - The latest conversation.
  * @param update - Saves changes to it.
  * @param reply - Asks for a reply.
@@ -454,22 +471,16 @@ function useSend(latest: Latest, update: Update, reply: () => Promise<void>) {
     }
     const learner = learnerMessage(text, source);
     const tutorText = lastTutorText(current.messages);
-    void (async () => {
-      await update((base) => appendMessage(base, learner));
-      // The reply is queued first so the conversation keeps moving; the
-      // check follows on the same model and fills in the corrections.
-      const replied = reply();
-      const checked = check(learner, tutorText, current.level);
-      await Promise.all([replied, checked]);
-    })();
+    update((base) => appendMessage(base, learner));
+    // Both calls join the same queue, in this order.
+    void reply();
+    void check(learner, tutorText, current.level);
   };
   return { checking, send, recheck };
 }
 
 /**
- * Drives one conversation. The tutor replies first, so the conversation never
- * waits on the correction check, which then runs in the background; every
- * step is saved as it lands.
+ * Queues each reply before its correction check and saves each result as it arrives.
  * @param state - The open conversation and updater.
  * @param modelReady - Whether the language model can generate.
  * @param voice - Voice for reading replies aloud, or null for silence.
@@ -481,22 +492,19 @@ function useChat(
   voice: Voice,
 ): Chat {
   const { conversation, latest, update } = state;
-  const { replying, draft, error, setError, reply } = useReply(
+  const { replying, queued, draft, error, reply, stop } = useReply(
     latest,
     update,
     voice,
   );
-  const { translating, translateMessage } = useTranslations(
-    latest,
-    update,
-    setError,
-  );
+  const { translating, translateMessage } = useTranslations(latest, update);
 
   useOpening(modelReady, conversation, reply);
   const { checking, send, recheck } = useSend(latest, update, reply);
 
   return {
     replying,
+    queued,
     draft,
     checking,
     recheck,
@@ -505,8 +513,9 @@ function useChat(
     send,
     translateMessage,
     retry: () => void reply(),
-    stop: interrupt,
+    stop,
   };
 }
 
 export { useChat, useConversation };
+export type { Phase, Translation };

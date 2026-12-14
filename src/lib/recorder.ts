@@ -18,6 +18,7 @@ const PREVIEW_SECONDS = 30;
 class Recorder {
   private context: AudioContext | null = null;
   private stream: MediaStream | null = null;
+  private stopped = false;
   private chunks: Float32Array[] = [];
 
   /**
@@ -34,10 +35,17 @@ class Recorder {
         autoGainControl: true,
       },
     });
+    // Permission may arrive after cancellation or navigation.
+    if (this.stopped) {
+      releaseMicrophone(this.stream);
+      this.stream = null;
+      return;
+    }
     this.context = new AudioContext();
     await this.context.audioWorklet.addModule(
       `${import.meta.env.BASE_URL}recorder-worklet.js`,
     );
+    if (this.stopped) return;
     const source = this.context.createMediaStreamSource(this.stream);
     const node = new AudioWorkletNode(this.context, "recorder");
     node.port.addEventListener(
@@ -67,10 +75,12 @@ class Recorder {
    */
   async stop(): Promise<Float32Array> {
     const rate = this.context?.sampleRate ?? WHISPER_RATE;
+    this.stopped = true;
     releaseMicrophone(this.stream);
-    await this.context?.close();
+    const context = this.context;
     this.context = null;
     this.stream = null;
+    await context?.close();
     const audio = resample(concatChunks(this.chunks), rate);
     this.chunks = [];
     return audio;

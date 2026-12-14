@@ -31,8 +31,9 @@ red, corrections in green, likely mispronunciations underlined.
 ### One turn
 
 The GPU runs one model call at a time, so the reply always goes first and
-the correction check queues behind it. The voice starts speaking the first
-sentence while the rest of the reply is still streaming.
+the correction check queues behind it. With automatic playback enabled,
+the natural voice prepares complete sentences while the reply streams.
+Playback starts once the reply is complete.
 
 The checker proposes short edits. The app applies each to a unique phrase
 in your original message, preserving the rest. If a check times out, fails,

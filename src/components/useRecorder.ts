@@ -5,7 +5,7 @@ import { Recorder } from "../lib/recorder.ts";
 import { rms } from "../lib/resample.ts";
 import { SILENCE_RMS } from "../lib/transcript.ts";
 
-type RecorderState = "idle" | "recording" | "transcribing";
+type RecorderState = "idle" | "starting" | "recording" | "transcribing";
 
 /** How often the live transcript refreshes while speaking. */
 const PREVIEW_MS = 1500;
@@ -18,6 +18,7 @@ interface UseRecorder {
   error: string | null;
   start: () => void;
   finish: () => void;
+  cancel: () => void;
 }
 
 /**
@@ -27,8 +28,9 @@ interface UseRecorder {
  * @param onText - Receives the preview text.
  */
 function preview(recorder: Recorder, onText: (text: string) => void): void {
+  if (isTranscribing()) return;
   const audio = recorder.snapshot();
-  if (isTranscribing() || rms(audio) < SILENCE_RMS) {
+  if (rms(audio) < SILENCE_RMS) {
     return;
   }
   transcribe(audio)
@@ -74,13 +76,17 @@ class Session {
     }, PREVIEW_MS);
   }
 
+  stopPreview(): Recorder | null {
+    clearInterval(this.timer);
+    return this.recorder;
+  }
+
   /**
    * Stops the preview and forgets the current recording.
    * @returns The recording, if there was one.
    */
   end(): Recorder | null {
-    clearInterval(this.timer);
-    const recorder = this.recorder;
+    const recorder = this.stopPreview();
     this.recorder = null;
     return recorder;
   }
@@ -163,7 +169,12 @@ function useRecorder(onTranscript: (text: string) => void): UseRecorder {
   const { setState, setInterim, setLevel, setError } = view;
   const session = useSession();
 
+  const cancel = () => {
+    void session.end()?.stop();
+    setState("idle");
+  };
   const start = () => {
+    setState("starting");
     setError(null);
     setInterim("");
     const next = new Recorder();
@@ -172,8 +183,13 @@ function useRecorder(onTranscript: (text: string) => void): UseRecorder {
       try {
         await next.start(setLevel);
       } catch (caught: unknown) {
-        session.end();
+        if (!session.holds(next)) return;
+        cancel();
         setError(microphoneError(caught));
+        return;
+      }
+      if (!session.holds(next)) {
+        await next.stop();
         return;
       }
       setState("recording");
@@ -182,18 +198,21 @@ function useRecorder(onTranscript: (text: string) => void): UseRecorder {
   };
 
   const finish = () => {
-    const current = session.end();
+    const current = session.stopPreview();
     if (current === null) {
       return;
     }
     setState("transcribing");
     setLevel(0);
     finalTranscript(current)
-      .then(onTranscript)
+      .then((text) => {
+        if (session.holds(current)) onTranscript(text);
+      })
       .catch((caught: unknown) => {
         setError(caught instanceof Error ? caught.message : String(caught));
       })
       .finally(() => {
+        session.end();
         setState("idle");
         setInterim("");
       });
@@ -206,6 +225,7 @@ function useRecorder(onTranscript: (text: string) => void): UseRecorder {
     error: view.error,
     start,
     finish,
+    cancel,
   };
 }
 

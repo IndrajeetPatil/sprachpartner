@@ -13,7 +13,7 @@ const STORAGE_FAILURE =
   /QuotaExceededError|quota|Cache\.(?:add|addAll|put)\(\) encountered a network error/iu;
 
 const STORAGE_ADVICE =
-  "The browser could not save the downloaded files. This usually means the device is running out of disk space: free up a few gigabytes, then reload the page to try again. Files that finished downloading are kept.";
+  "The browser could not save the downloaded files. This usually means the device is running out of disk space: free up a few gigabytes, then retry the download. Files that finished downloading are kept.";
 
 /**
  * Explains why a model could not load.

@@ -172,40 +172,52 @@ function extraBody(): { extra_body?: { enable_thinking: boolean } } {
     : {};
 }
 
-/**
- * Streams the tutor's next message.
- * @param topic - Conversation topic.
- * @param level - Learner level.
- * @param messages - Conversation so far.
- * @param onText - Called with the text so far after each chunk.
- * @returns The full reply.
- */
-async function streamReply(
-  topic: string,
-  level: Level,
-  messages: readonly Message[],
-  onText: (text: string) => void,
-): Promise<string> {
+interface ReplyRequest {
+  topic: string;
+  level: Level;
+  messages: readonly Message[];
+  onText: (text: string) => void;
+  onStart: () => void;
+  signal: AbortSignal;
+}
+
+/** Only an active reply owns the engine interrupt. Skip cancelled queue entries. */
+async function streamReply(request: ReplyRequest): Promise<string> {
+  const { signal, onStart } = request;
   return exclusive(async (queuedAt) => {
-    const startedAt = performance.now();
-    const chunks = await ready().chat.completions.create({
-      messages: replyMessages(topic, level, messages),
-      stream: true,
-      stream_options: { include_usage: true },
-      temperature: 0.8,
-      max_tokens: 160,
-      ...extraBody(),
-    });
-    let reply = "";
-    let usage: Usage | undefined = undefined;
-    for await (const chunk of chunks) {
-      reply += chunk.choices[0]?.delta.content ?? "";
-      usage = chunk.usage ?? usage;
-      onText(stripThinking(reply));
+    signal.throwIfAborted();
+    onStart();
+    signal.addEventListener("abort", interrupt);
+    try {
+      return await generateReply(request, queuedAt);
+    } finally {
+      signal.removeEventListener("abort", interrupt);
     }
-    logTiming("reply", queuedAt, startedAt, usage);
-    return stripThinking(reply).trim();
   });
+}
+
+async function generateReply(
+  { topic, level, messages, onText }: ReplyRequest,
+  queuedAt: number,
+): Promise<string> {
+  const startedAt = performance.now();
+  const chunks = await ready().chat.completions.create({
+    messages: replyMessages(topic, level, messages),
+    stream: true,
+    stream_options: { include_usage: true },
+    temperature: 0.8,
+    max_tokens: 160,
+    ...extraBody(),
+  });
+  let reply = "";
+  let usage: Usage | undefined = undefined;
+  for await (const chunk of chunks) {
+    reply += chunk.choices[0]?.delta.content ?? "";
+    usage = chunk.usage ?? usage;
+    onText(stripThinking(reply));
+  }
+  logTiming("reply", queuedAt, startedAt, usage);
+  return stripThinking(reply).trim();
 }
 
 /**
@@ -266,10 +278,12 @@ async function checkSentence(
   source: "voice" | "typed",
   level: Level,
   retry: boolean,
+  onStart: () => void,
 ): Promise<Feedback | NonNullable<Message["checkFailure"]>> {
   // The timer starts when the check reaches the model, not while it waits
   // behind the tutor's reply in the queue.
   return exclusive(async (queuedAt) => {
+    onStart();
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
@@ -299,8 +313,10 @@ async function checkSentence(
 async function translate(
   text: string,
   onText: (translation: string) => void,
+  onStart: () => void,
 ): Promise<string> {
   return exclusive(async (queuedAt) => {
+    onStart();
     const startedAt = performance.now();
     const chunks = await ready().chat.completions.create({
       messages: translateMessages(text),
@@ -327,4 +343,4 @@ function interrupt(): void {
   engine?.interruptGenerate();
 }
 
-export { loadLlm, streamReply, checkSentence, translate, interrupt };
+export { loadLlm, streamReply, checkSentence, translate };

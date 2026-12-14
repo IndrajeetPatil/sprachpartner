@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
 import {
@@ -126,14 +126,14 @@ function useGpuProblem(): string | null {
 }
 
 /**
- * Saves a new conversation and opens it.
+ * Saves a new conversation and returns its id.
  * @param topic - The chosen topic, possibly empty.
  * @param settings - Level and tutor model.
  */
 async function startConversation(
   topic: string,
   settings: Settings,
-): Promise<void> {
+): Promise<string> {
   const now = Date.now();
   const conversation: Conversation = {
     id: newId(),
@@ -147,7 +147,44 @@ async function startConversation(
     messages: [],
   };
   await saveConversation(conversation);
-  go({ name: "chat", id: conversation.id });
+  return conversation.id;
+}
+
+function useStart(
+  topic: string,
+  settings: Settings,
+  gpuProblem: string | null,
+) {
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+  const start = () => {
+    if (starting || gpuProblem !== null) return;
+    setStarting(true);
+    setError(null);
+    startConversation(topic, settings)
+      .then((id) => {
+        if (active.current) go({ name: "chat", id });
+      })
+      .catch(() => {
+        setStarting(false);
+        setError(
+          "Could not save your conversation. Check browser storage and try again.",
+        );
+      });
+  };
+  return {
+    start,
+    starting,
+    problem: gpuProblem ?? error,
+    blocked: gpuProblem !== null,
+  };
 }
 
 /**
@@ -235,9 +272,10 @@ function TopicPicker(
  * @returns The start row.
  */
 function StartRow(
-  props: SettingsProps & Readonly<{ gpuProblem: string | null }>,
+  props: SettingsProps &
+    Readonly<{ problem: string | null; starting: boolean; blocked: boolean }>,
 ): ReactElement {
-  const { settings, onSettings, gpuProblem } = props;
+  const { settings, onSettings, problem, starting } = props;
   return (
     <>
       <div className="flex flex-wrap items-end gap-3 sm:gap-4">
@@ -267,21 +305,21 @@ function StartRow(
         <button
           type="submit"
           className="btn btn-primary text-sm sm:text-base"
-          disabled={gpuProblem !== null}
+          disabled={props.blocked || starting}
         >
-          Gespräch beginnen
+          {starting ? "Starting…" : "Gespräch beginnen"}
           <Icon name="send" />
         </button>
       </div>
       {/* The check resolves after first paint, so the notice sits under
           the button it disables rather than above the form, which it
           would push down. */}
-      {gpuProblem === null ? null : (
+      {problem === null ? null : (
         <p
           role="alert"
           className="rounded-md border border-line bg-surface px-4 py-3 text-sm text-rust"
         >
-          {gpuProblem}
+          {problem}
         </p>
       )}
     </>
@@ -353,6 +391,7 @@ function HomeScreen(props: SettingsProps): ReactElement {
   const [topic, setTopic] = useState("");
   const { history, remove } = useHistory();
   const gpuProblem = useGpuProblem();
+  const { start, ...status } = useStart(topic, settings, gpuProblem);
   useWarmOnIntent(settings);
 
   return (
@@ -367,7 +406,7 @@ function HomeScreen(props: SettingsProps): ReactElement {
         className="mt-10 space-y-6"
         onSubmit={(event) => {
           event.preventDefault();
-          void startConversation(topic, settings);
+          start();
         }}
       >
         <TopicPicker
@@ -377,7 +416,7 @@ function HomeScreen(props: SettingsProps): ReactElement {
         <StartRow
           settings={settings}
           onSettings={onSettings}
-          gpuProblem={gpuProblem}
+          {...status}
         />
         <PrivacyNote />
         <PracticeSettings
