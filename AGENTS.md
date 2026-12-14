@@ -39,11 +39,15 @@ personal browser profile for app tests or screenshots.
 
 ## Invariants
 
-- Nothing leaves the device. No analytics, no remote APIs, no network
-  speech services: the voice is Piper with `localService` system voices as
-  the only fallback, and speech recognition stays on Whisper rather than the
-  Web Speech API. Runtime files (ONNX Runtime, phonemizer data) are
-  self-hosted, never loaded from a CDN.
+- What the learner says never leaves the device. No remote APIs and no
+  network speech services: the voice is Piper with `localService` system
+  voices as the only fallback, and speech recognition stays on Whisper rather
+  than the Web Speech API. Runtime files (ONNX Runtime, phonemizer data) are
+  self-hosted, never loaded from a CDN. The only other network traffic is the
+  consented model download and the site-wide Google Analytics tag in
+  `index.html`, which counts page visits, skips localhost, and must never
+  receive conversation content or custom events. Keep the privacy screen,
+  README, and `public/llms.txt` in step with any change to this.
 
 - Storage goes only through `src/lib/db.ts`; validate every stored or
   model-produced value with the Zod schemas in `src/lib/schemas.ts`. The

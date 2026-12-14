@@ -247,7 +247,15 @@ function HomeScreen(
             name="lock"
             size="md"
           />
-          Nothing you say or type leaves this device.
+          <span>
+            Nothing you say or type leaves this device.{" "}
+            <a
+              className="link"
+              href="#/datenschutz"
+            >
+              Privacy
+            </a>
+          </span>
         </p>
 
         <details className="settings-disclosure">

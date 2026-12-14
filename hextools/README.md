@@ -1,7 +1,7 @@
 # hextools
 
-This folder contains the artwork and R scripts for the hex sticker logo and the
-social preview card.
+This folder contains the artwork and R scripts for the hex sticker logo, the
+social preview card, and the app icons.
 
 ## Generating the logo
 
@@ -37,3 +37,14 @@ Rscript hextools/social-card.R
 ```
 
 Upload the image under **Settings → General → Social preview**.
+
+## Generating the app icons
+
+`icons.R` renders the web manifest and iOS home-screen icons in `public/` from
+`public/favicon.svg`: full-bleed squares at 180, 192, and 512 pixels, and a
+maskable 512-pixel icon with the mark inside the safe zone. Run it after
+changing the favicon:
+
+```bash
+Rscript hextools/icons.R
+```
