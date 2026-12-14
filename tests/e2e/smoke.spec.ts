@@ -45,6 +45,37 @@ test("an unknown conversation explains itself", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("home defers cache scans until interaction", async ({ page }) => {
+  await page.addInitScript(() => {
+    const open = caches.open.bind(caches);
+    caches.open = async (name) => {
+      if (name === "transformers-cache") {
+        document.documentElement.dataset["storageScanned"] = "true";
+      }
+      return open(name);
+    };
+  });
+  await page.goto("./");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Deutsch sprechen üben",
+  );
+  await expect(page.locator("html")).not.toHaveAttribute(
+    "data-storage-scanned",
+  );
+  const storage = page
+    .locator("details")
+    .filter({ hasText: "Downloaded models" });
+  await expect(storage.locator("summary")).not.toContainText("0 MB");
+  await storage.locator("summary").click();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-storage-scanned",
+    "true",
+  );
+  await expect(
+    storage.getByText("None. The first conversation asks"),
+  ).toBeVisible();
+});
+
 test("cached models are listed and can be deleted", async ({ page }) => {
   await page.goto("./");
   await page

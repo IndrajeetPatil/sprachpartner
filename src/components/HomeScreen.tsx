@@ -85,9 +85,19 @@ function HomeScreen(
   const [history, setHistory] = useState<Conversation[]>([]);
   const [gpuProblem, setGpuProblem] = useState<string | null>(null);
 
-  // Load downloaded models now, so the next conversation starts promptly.
+  // Warm cached models on intent, keeping their runtimes off the initial load.
   useEffect(() => {
-    void warmUp(settings).catch(() => undefined);
+    const warm = () => {
+      window.removeEventListener("pointerdown", warm);
+      window.removeEventListener("keydown", warm);
+      void warmUp(settings).catch(() => undefined);
+    };
+    window.addEventListener("pointerdown", warm, { once: true });
+    window.addEventListener("keydown", warm, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", warm);
+      window.removeEventListener("keydown", warm);
+    };
   }, [settings]);
 
   useEffect(() => {
