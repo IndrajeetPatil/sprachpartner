@@ -2,7 +2,7 @@
 
 [global]
 disable = ["MD013"]
-exclude = ["node_modules", "dist"]
+exclude = ["node_modules", "dist", ".agents/skills/agent-browser"]
 
 [MD025]
 # DESIGN.md's front matter holds a nested `title:` typography token; rumdl
