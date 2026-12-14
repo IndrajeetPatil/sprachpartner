@@ -30,12 +30,136 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** Receives load progress, from 0 to 1, with a description. */
+type Report = (progress: number, text: string) => void;
+
+/** Loads one model, reporting progress as it goes. */
+type Loader = (model: string, report: Report) => Promise<void>;
+
+const READY: ModelState = { status: "ready" };
+
+/**
+ * A model that is waiting to load.
+ * @param text - What it waits for.
+ * @returns The state.
+ */
+function waiting(text: string): ModelState {
+  return { status: "loading", progress: 0, text };
+}
+
+/**
+ * The speech recogniser's state before it loads.
+ * @param asrModel - Whisper model id.
+ * @returns Ready when it is already loaded.
+ */
+function speechBefore(asrModel: string): ModelState {
+  return asrReady(asrModel) ? READY : waiting("Waiting for the tutor model…");
+}
+
+/**
+ * The voice's state before it loads.
+ * @param naturalVoice - Whether the natural voice is wanted.
+ * @returns Ready when it is loaded or not wanted.
+ */
+function voiceBefore(naturalVoice: boolean): ModelState {
+  return voiceReady() || !naturalVoice
+    ? READY
+    : waiting("Waiting for the speech recogniser…");
+}
+
+/**
+ * Loads the tutor model, after checking that WebGPU can run it.
+ * @param llmModel - WebLLM model id.
+ * @param report - Receives progress.
+ */
+async function loadTutor(llmModel: string, report: Report): Promise<void> {
+  const problem = await webGpuProblem();
+  if (problem !== null) {
+    throw new Error(problem);
+  }
+  await loadLlm(await modelBuild(llmModel), ({ progress, text }) => {
+    report(progress, text);
+  });
+}
+
+/**
+ * Loads the speech recogniser.
+ * @param asrModel - Whisper model id.
+ * @param report - Receives progress.
+ */
+async function loadSpeech(asrModel: string, report: Report): Promise<void> {
+  await loadAsr(asrModel, ({ loaded, total }) => {
+    report(
+      loaded / Math.max(total, 1),
+      `Downloading speech recogniser: ${megabytes(loaded)} of ${megabytes(total)}`,
+    );
+  });
+}
+
+/**
+ * Loads the tutor's natural voice, the one voice there is.
+ * @param _model - Unused.
+ * @param report - Receives progress.
+ */
+async function loadTutorVoice(_model: string, report: Report): Promise<void> {
+  await loadVoice((progress) => {
+    report(
+      progress,
+      `Downloading the tutor's voice: ${Math.round(progress * PERCENT)}%`,
+    );
+  });
+}
+
+/**
+ * Loads a model once it is wanted, tracking its state.
+ * @param wanted - Whether to load it now.
+ * @param initial - State before loading.
+ * @param load - Loads it.
+ * @param model - Model id; it reloads when this changes.
+ * @returns The model's state.
+ */
+function useLoad(
+  wanted: boolean,
+  initial: ModelState,
+  load: Loader,
+  model: string,
+): ModelState {
+  const [state, setState] = useState(initial);
+  useEffect(() => {
+    if (!wanted) {
+      return undefined;
+    }
+    let live = true;
+    const update = (next: ModelState) => {
+      if (live) {
+        setState(next);
+      }
+    };
+    load(model, (progress, text) => {
+      update({ status: "loading", progress, text });
+    })
+      .then(() => {
+        update(READY);
+      })
+      .catch((error: unknown) => {
+        update({ status: "error", message: messageOf(error) });
+      });
+    return () => {
+      live = false;
+    };
+  }, [wanted, load, model]);
+  return state;
+}
+
 /**
  * Loads the language and speech models, reporting progress for each. The
- * language model goes first: it is needed for the opening question.
+ * language model goes first: it is needed for the opening question. The
+ * voice comes last: the conversation works without it.
  * @param llmModel - WebLLM model id.
  * @param asrModel - Whisper model id.
- * @returns Load state of both models.
+ * @param enabled - Whether loading may start.
+ * @param naturalVoice - Whether the natural voice is wanted.
+ * @returns Load state of every model.
  */
 function useModels(
   llmModel: string,
@@ -43,123 +167,24 @@ function useModels(
   enabled: boolean,
   naturalVoice: boolean,
 ): { llm: ModelState; asr: ModelState; voice: ModelState } {
-  const [llm, setLlm] = useState<ModelState>({
-    status: "loading",
-    progress: 0,
-    text: "Checking WebGPU…",
-  });
-  const [asr, setAsr] = useState<ModelState>(
-    asrReady(asrModel)
-      ? { status: "ready" }
-      : {
-          status: "loading",
-          progress: 0,
-          text: "Waiting for the tutor model…",
-        },
+  const llm = useLoad(
+    enabled,
+    waiting("Checking WebGPU…"),
+    loadTutor,
+    llmModel,
   );
-
-  useEffect(() => {
-    if (!enabled) {
-      return undefined;
-    }
-    let live = true;
-    const run = async () => {
-      const problem = await webGpuProblem();
-      if (problem !== null) {
-        throw new Error(problem);
-      }
-      await loadLlm(await modelBuild(llmModel), (report) => {
-        if (live) {
-          setLlm({
-            status: "loading",
-            progress: report.progress,
-            text: report.text,
-          });
-        }
-      });
-      if (live) {
-        setLlm({ status: "ready" });
-      }
-    };
-    run().catch((error: unknown) => {
-      if (live) {
-        setLlm({ status: "error", message: messageOf(error) });
-      }
-    });
-    return () => {
-      live = false;
-    };
-  }, [llmModel, enabled]);
-
-  useEffect(() => {
-    if (llm.status !== "ready") {
-      return undefined;
-    }
-    let live = true;
-    loadAsr(asrModel, ({ loaded, total }) => {
-      if (live) {
-        setAsr({
-          status: "loading",
-          progress: loaded / Math.max(total, 1),
-          text: `Downloading speech recogniser: ${megabytes(loaded)} of ${megabytes(total)}`,
-        });
-      }
-    })
-      .then(() => {
-        if (live) {
-          setAsr({ status: "ready" });
-        }
-      })
-      .catch((error: unknown) => {
-        if (live) {
-          setAsr({ status: "error", message: messageOf(error) });
-        }
-      });
-    return () => {
-      live = false;
-    };
-  }, [asrModel, llm.status]);
-
-  const [voice, setVoice] = useState<ModelState>(
-    voiceReady() || !naturalVoice
-      ? { status: "ready" }
-      : {
-          status: "loading",
-          progress: 0,
-          text: "Waiting for the speech recogniser…",
-        },
+  const asr = useLoad(
+    llm.status === "ready",
+    speechBefore(asrModel),
+    loadSpeech,
+    asrModel,
   );
-
-  // The voice comes last: the conversation works without it.
-  useEffect(() => {
-    if (!naturalVoice || asr.status !== "ready") {
-      return undefined;
-    }
-    let live = true;
-    loadVoice((progress) => {
-      if (live) {
-        setVoice({
-          status: "loading",
-          progress,
-          text: `Downloading the tutor's voice: ${Math.round(progress * PERCENT)}%`,
-        });
-      }
-    })
-      .then(() => {
-        if (live) {
-          setVoice({ status: "ready" });
-        }
-      })
-      .catch((error: unknown) => {
-        if (live) {
-          setVoice({ status: "error", message: messageOf(error) });
-        }
-      });
-    return () => {
-      live = false;
-    };
-  }, [naturalVoice, asr.status]);
-
+  const voice = useLoad(
+    naturalVoice && asr.status === "ready",
+    voiceBefore(naturalVoice),
+    loadTutorVoice,
+    "",
+  );
   return { llm, asr, voice };
 }
 
