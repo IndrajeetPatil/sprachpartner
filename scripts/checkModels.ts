@@ -185,14 +185,22 @@ function pinLabel(target: Target): string {
 }
 
 /**
+ * The licence the model card declares.
+ * @param pinned - Info at the pinned commit.
+ * @returns The licence, or "none declared".
+ */
+function licenceOf(pinned: ModelInfo): string {
+  return pinned.cardData?.license ?? "none declared";
+}
+
+/**
  * Licence and popularity of the repository.
  * @param pinned - Info at the pinned commit.
  * @param head - Current info.
  * @returns The summary tail.
  */
 function standing(pinned: ModelInfo, head: ModelInfo): string {
-  const licence = pinned.cardData?.license ?? "none declared";
-  return `licence ${licence}; ${head.downloads ?? 0} downloads last month, ${head.likes ?? 0} likes`;
+  return `licence ${licenceOf(pinned)}; ${head.downloads ?? 0} downloads last month, ${head.likes ?? 0} likes`;
 }
 
 /**
