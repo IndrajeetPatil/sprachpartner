@@ -10,6 +10,25 @@ Run `make ci` before every push and `make test-e2e` for UI changes. `make`
 lists every target. Fix failures rather than weakening a check; coverage
 floors only rise.
 
+## Task guidance
+
+Load the matching local skill before working in its area:
+
+| Task | Guidance |
+| --- | --- |
+| Documentation artwork | [Documentation illustrations](.agents/skills/documentation-illustrations/SKILL.md), `DESIGN.md`, and `docs/illustrations.md` |
+| Browser exploration or QA | [Agent browser](.agents/skills/agent-browser/SKILL.md); use a fresh profile and synthetic data |
+| Frontend source PRs | [Frontend PR screenshots](.agents/skills/frontend-pr-screenshot/SKILL.md), even with no visible change; tooling-only changes are exempt |
+| Review feedback | [Address review](.github/prompts/address-review.md) |
+| Dependency maintenance | [Update dependencies](.github/prompts/update-deps.md) |
+| Safe simplification | [Simplify codebase](.github/prompts/simplify-codebase.md) |
+
+Use Vite+ (`vp`) and the existing Make targets. Do not copy backend,
+container, or server-deployment commands into this static browser app.
+Keep the vendored browser skill byte-for-byte upstream; project privacy and
+fixture rules live here and in the screenshot skill. Never reuse a signed-in
+personal browser profile for app tests or screenshots.
+
 ## Invariants
 
 - Nothing leaves the device. No analytics, no remote APIs, no network
@@ -48,3 +67,56 @@ floors only rise.
 ## Design
 
 UI and styling follow [DESIGN.md](DESIGN.md).
+
+## Learn from mistakes
+
+When a check failure, review finding, or mistake exposes missing, ambiguous,
+or incorrect guidance, fix the general rule in the same PR. Keep prompts,
+skills, commands, and documentation aligned with the actual repository.
+
+## Pull requests
+
+- Write every commit message and PR title as `type(scope): description`,
+  lowercase and imperative, with an allowed type (`build`, `chore`, `ci`,
+  `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`).
+
+- Open PRs ready for review with `gh pr create`, never as drafts. Keep the
+  title and body aligned with the final net diff. Never add agent or tool
+  attribution to commits, PRs, issues, or comments.
+
+- Run `make ci` before every push, `make hooks` for changed guidance and
+  implementation, and `make test-e2e` for UI changes. Fix failures without
+  reducing coverage floors or disabling checks. For frontend source changes,
+  post verified screenshots using the local screenshot skill unprompted.
+
+- After opening or pushing, wait for every hosted check, required or not.
+  Inspect failed jobs, fix the cause, run local checks, push, and repeat.
+  Queued, failing, or skipped required checks are not success.
+
+- Wait for the owner's automatic Codex review; do not request one. Evaluate
+  findings on technical merit, fix merited issues, reply to review comments,
+  and resolve addressed threads. Continue until the current head is approved
+  with no unresolved findings. If Codex chooses not to review a small follow-up
+  push, its earlier approval stands once its findings are resolved. Silence
+  before any approval and local self-review do not satisfy the gate.
+
+- Never write `@codex` in PR titles, bodies, or comments, even in backticks:
+  it cancels automatic review. Say "a Codex review request" instead. The only
+  exception is after explicitly exhausted review usage has refreshed: recheck
+  the live PR and post `@codex review` once. Until then, leave the PR open,
+  report the usage blocker, and continue independently actionable CI fixes.
+
+- Immediately before squash-merging an authorised PR, recheck the current
+  head, review threads, and all checks. Merge only with green CI and the
+  approval above; never bypass branch protections.
+
+- Update from `main` only for conflicts or a change the PR depends on, never
+  merely to bring the branch up to date. After merging, switch to `main` and
+  fast-forward pull the merged result.
+
+- Fix small, low-risk problems near touched files in separate cleanup commits.
+  Describe any such work under "Drive-by cleanup" in the PR body; keep large
+  refactors and unrelated upgrades out of scope.
+
+- Report local validation, hosted CI, review, and merge state separately. If
+  an external blocker prevents completion, leave the PR open and name it.
