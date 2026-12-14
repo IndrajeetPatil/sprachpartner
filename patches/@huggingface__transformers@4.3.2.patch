@@ -1,0 +1,70 @@
+diff --git a/types/image_processors_utils.d.ts b/types/image_processors_utils.d.ts
+index 7f98177eaff397cd2a4eb692e45a8f35713804f4..13ba988f18ca579b95ad830e9fa550175b815890 100644
+--- a/types/image_processors_utils.d.ts
++++ b/types/image_processors_utils.d.ts
+@@ -113,7 +113,7 @@ declare const ImageProcessor_base: new () => {
+ /**
+  * Base class for image processors.
+  */
+-export class ImageProcessor extends ImageProcessor_base {
++export class ImageProcessor<Result = ImageProcessorResult> extends ImageProcessor_base {
+     /**
+      * Instantiate one of the processor classes of the library from a pretrained model.
+      *
+@@ -246,7 +246,7 @@ export class ImageProcessor extends ImageProcessor_base {
+      * @param {...any} args Additional arguments.
+      * @returns {Promise<ImageProcessorResult>} An object containing the concatenated pixel values (and other metadata) of the preprocessed images.
+      */
+-    _call(images: RawImage | RawImage[], ...args: any[]): Promise<ImageProcessorResult>;
++    _call(images: RawImage | RawImage[], ...args: any[]): Promise<Result>;
+ }
+ /**
+  * Named tuple to indicate the order we are using is (height x width),
+diff --git a/types/models/lfm2_vl/image_processing_lfm2_vl.d.ts b/types/models/lfm2_vl/image_processing_lfm2_vl.d.ts
+index 4163572d14f30eaebab8649e3a7de93698008596..e44875f40012c3b0973b17a7eb7df4452211bb78 100644
+--- a/types/models/lfm2_vl/image_processing_lfm2_vl.d.ts
++++ b/types/models/lfm2_vl/image_processing_lfm2_vl.d.ts
+@@ -1,4 +1,4 @@
+-export class Lfm2VlImageProcessor extends ImageProcessor {
++export class Lfm2VlImageProcessor extends ImageProcessor<Record<string, any>> {
+     constructor(config: Record<string, any>);
+     downsample_factor: any;
+     do_image_splitting: any;
+diff --git a/types/models/mgp_str/processing_mgp_str.d.ts b/types/models/mgp_str/processing_mgp_str.d.ts
+index a4687232dc273f600d36b31cc60cb99547434514..14e64a9ff694f32112b83e4cbfcce2ace5b248fc 100644
+--- a/types/models/mgp_str/processing_mgp_str.d.ts
++++ b/types/models/mgp_str/processing_mgp_str.d.ts
+@@ -1,4 +1,7 @@
+-export class MgpstrProcessor extends Processor {
++export class MgpstrProcessor extends Processor<
++    [import("../../utils/tensor.js").Tensor, import("../../utils/tensor.js").Tensor, import("../../utils/tensor.js").Tensor],
++    { generated_text: string[]; scores: number[]; char_preds: string[]; bpe_preds: string[]; wp_preds: string[] }
++> {
+     static tokenizer_class: typeof AutoTokenizer;
+     static image_processor_class: typeof AutoImageProcessor;
+     /**
+diff --git a/types/processing_utils.d.ts b/types/processing_utils.d.ts
+index 477ca18140374a97b9bde6be51e4d08c24cb0134..52f8edad90e82f64bfa3271be950fef24435015d 100644
+--- a/types/processing_utils.d.ts
++++ b/types/processing_utils.d.ts
+@@ -11,7 +11,10 @@ declare const Processor_base: new () => {
+  * Multi-modal preprocessor that delegates to the tokenizer, image processor,
+  * and/or feature extractor required by a model.
+  */
+-export class Processor extends Processor_base {
++export class Processor<
++    BatchInput = number[][] | import("./transformers.js").Tensor,
++    BatchOutput = ReturnType<PreTrainedTokenizer["batch_decode"]>
++> extends Processor_base {
+     static classes: string[];
+     static uses_processor_config: boolean;
+     static uses_chat_template_file: boolean;
+@@ -68,7 +71,7 @@ export class Processor extends Processor_base {
+      * @param {Parameters<PreTrainedTokenizer['batch_decode']>} args
+      * @returns {ReturnType<PreTrainedTokenizer['batch_decode']>}
+      */
+-    batch_decode(batch: number[][] | import("./transformers.js").Tensor, decode_args?: any): ReturnType<PreTrainedTokenizer["batch_decode"]>;
++    batch_decode(batch: BatchInput, decode_args?: any): BatchOutput;
+     /**
+      * Decode a single tokenized sequence via the underlying tokenizer.
+      * @param {Parameters<PreTrainedTokenizer['decode']>} args

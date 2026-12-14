@@ -1,4 +1,4 @@
-# Sprachpartner
+# Sprachpartner <img src="docs/images/logo.png" align="right" width="240" alt="sprachpartner hex sticker" />
 
 Practise speaking German with a tutor that runs entirely in your browser. The
 tutor asks questions about a topic you pick (or one it picks), listens to your
@@ -66,12 +66,27 @@ Install the [Vite+](https://viteplus.dev) CLI, then:
 | --- | --- |
 | `make install` | Install dependencies from the lockfile |
 | `make dev` | Dev server on <http://127.0.0.1:5188> |
-| `make ci` | Format, lint, types, file names, unit tests, and the build |
+| `make ci` | Format, lint, types, file names, CSS, dead code, duplication, complexity, Markdown, spelling, unit tests, and the build |
 | `make test-e2e` | Playwright smoke tests (no model downloads) |
+| `make lighthouse` | Five mobile audits of the Pages build, with median score gates |
+| `make link-check` | Check links and anchors in Markdown docs, as CI does |
+| `make security` | Secret, workflow, and npm dependency checks |
 | `make audit` | Known npm vulnerabilities and the model audit |
 | `make models-audit` | Hugging Face security scans, licence, and popularity of each pinned model |
 | `make update-deps` | Update npm packages and prek hooks |
-| `make hooks-install` | Install the prek Git hooks |
+| `make hooks-install` | Install the pinned prek pre-commit, pre-push, and commit-msg hooks |
+| `make hooks` | Run every pre-commit hook on all files |
+| `make hooks-push` | Run type checks and unit tests before pushing |
+
+The tooling policy follows [Einbürgerungstest](https://github.com/IndrajeetPatil/einbuergerungstest),
+with app-specific model/runtime settings, coverage floors, CSS measurements,
+and Fallow entry points. Existing Fallow findings are recorded in committed
+baselines; new findings and baseline growth fail the checks. The Oxlint
+categories remain correctness, suspicious, and performance; adopting the reference's additional
+style and complexity rules requires a separate application refactor. The
+standalone TypeScript check keeps dependency declaration checking enabled,
+with type-only patches for WebLLM and Transformers.js. Python data-pipeline
+checks are omitted because this app has no Python sources.
 
 Agent task guidance is indexed in [AGENTS.md](AGENTS.md), with reusable
 [task prompts](.github/prompts/) and [local skills](.agents/skills/) for

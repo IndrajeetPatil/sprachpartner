@@ -85,9 +85,19 @@ function HomeScreen(
   const [history, setHistory] = useState<Conversation[]>([]);
   const [gpuProblem, setGpuProblem] = useState<string | null>(null);
 
-  // Load downloaded models now, so the next conversation starts promptly.
+  // Warm cached models on intent, keeping their runtimes off the initial load.
   useEffect(() => {
-    void warmUp(settings).catch(() => undefined);
+    const warm = () => {
+      window.removeEventListener("pointerdown", warm);
+      window.removeEventListener("keydown", warm);
+      void warmUp(settings).catch(() => undefined);
+    };
+    window.addEventListener("pointerdown", warm, { once: true });
+    window.addEventListener("keydown", warm, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", warm);
+      window.removeEventListener("keydown", warm);
+    };
   }, [settings]);
 
   useEffect(() => {
@@ -125,15 +135,6 @@ function HomeScreen(
         A little German, every day. Speak with your tutor and learn from gentle,
         inline corrections.
       </p>
-
-      {gpuProblem === null ? null : (
-        <p
-          role="alert"
-          className="mt-6 rounded-md border border-line bg-surface px-4 py-3 text-sm text-rust"
-        >
-          {gpuProblem}
-        </p>
-      )}
 
       <form
         className="mt-10 space-y-6"
@@ -230,6 +231,17 @@ function HomeScreen(
             <Icon name="send" />
           </button>
         </div>
+        {/* The check resolves after first paint, so the notice sits under
+            the button it disables rather than above the form, which it
+            would push down. */}
+        {gpuProblem === null ? null : (
+          <p
+            role="alert"
+            className="rounded-md border border-line bg-surface px-4 py-3 text-sm text-rust"
+          >
+            {gpuProblem}
+          </p>
+        )}
         <p className="flex items-center gap-2 text-sm text-muted">
           <Icon
             name="lock"

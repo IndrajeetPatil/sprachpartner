@@ -53,8 +53,7 @@ rounded:
 
 # DESIGN.md
 
-Extends the [indrapatil.com DESIGN.md](https://github.com/IndrajeetPatil/indrajeetpatil.github.io/blob/main/DESIGN.md);
-tokens mirror `src/index.css`.
+The design tokens mirror `src/index.css`.
 
 ## Choices
 

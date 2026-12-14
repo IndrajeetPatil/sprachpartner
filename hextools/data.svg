@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 264 144" width="528" height="288">
+  <!-- The learner speaks: a paper speech bubble holding a waveform -->
+  <path d="M24 10 H106 A14 14 0 0 1 120 24 V76 A14 14 0 0 1 106 90 H52 L30 110 V90 H24 A14 14 0 0 1 10 76 V24 A14 14 0 0 1 24 10 Z" fill="#fdfcf9" stroke="#201d18" stroke-width="6" stroke-linejoin="round"/>
+  <g stroke="#5d574c" stroke-width="7" stroke-linecap="round">
+    <path d="M32 44 V56"/>
+    <path d="M47 34 V66"/>
+    <path d="M62 26 V74"/>
+    <path d="M77 38 V62"/>
+    <path d="M92 30 V70"/>
+    <path d="M107 44 V56"/>
+  </g>
+  <!-- The tutor answers: a teal bubble with an inline correction -->
+  <path d="M154 40 H240 A14 14 0 0 1 254 54 V104 A14 14 0 0 1 240 118 H234 V134 L214 118 H154 A14 14 0 0 1 140 104 V54 A14 14 0 0 1 154 40 Z" fill="#14584d" stroke="#201d18" stroke-width="6" stroke-linejoin="round"/>
+  <!-- A wrong word, struck through in rust -->
+  <rect x="158" y="62" width="38" height="10" rx="5" fill="#e8a290"/>
+  <path d="M156 67 H198" stroke="#9a3d2e" stroke-width="4" stroke-linecap="round"/>
+  <!-- Its correction, in light green -->
+  <rect x="204" y="62" width="34" height="10" rx="5" fill="#a9d3bb"/>
+  <!-- The rest of the sentence -->
+  <rect x="158" y="86" width="80" height="10" rx="5" fill="#fdfcf9"/>
+</svg>

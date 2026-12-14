@@ -19,10 +19,92 @@
       name="description"
       content="Practise speaking German with a tutor that runs entirely in your browser: corrections, pronunciation hints, and nothing leaves your device."
     />
+    <!-- Social sharing card; hextools/social-card.R renders the image. -->
+    <meta
+      property="og:type"
+      content="website"
+    />
+    <meta
+      property="og:site_name"
+      content="Indrajeet Patil"
+    />
+    <meta
+      property="og:url"
+      content="https://www.indrapatil.com/sprachpartner/"
+    />
+    <meta
+      property="og:title"
+      content="Sprachpartner – Deutsch sprechen üben"
+    />
+    <meta
+      property="og:description"
+      content="Practise speaking German with a tutor that runs entirely in your browser: corrections, pronunciation hints, and nothing leaves your device."
+    />
+    <meta
+      property="og:image"
+      content="https://www.indrapatil.com/sprachpartner/social-card.png"
+    />
+    <meta
+      property="og:image:type"
+      content="image/png"
+    />
+    <meta
+      property="og:image:width"
+      content="1280"
+    />
+    <meta
+      property="og:image:height"
+      content="640"
+    />
+    <meta
+      property="og:image:alt"
+      content="Sprachpartner: practise speaking German with a tutor that runs in your browser, beside its hex sticker of two speech bubbles"
+    />
+    <meta
+      property="og:locale"
+      content="de_DE"
+    />
+    <meta
+      name="twitter:card"
+      content="summary_large_image"
+    />
+    <meta
+      name="twitter:title"
+      content="Sprachpartner – Deutsch sprechen üben"
+    />
+    <meta
+      name="twitter:description"
+      content="Practise speaking German with a tutor that runs entirely in your browser: corrections, pronunciation hints, and nothing leaves your device."
+    />
+    <meta
+      name="twitter:image"
+      content="https://www.indrapatil.com/sprachpartner/social-card.png"
+    />
+    <meta
+      name="twitter:image:alt"
+      content="Sprachpartner: practise speaking German with a tutor that runs in your browser, beside its hex sticker of two speech bubbles"
+    />
     <link
       rel="icon"
       href="favicon.svg"
       type="image/svg+xml"
+    />
+    <!-- The stylesheet declares the fonts, so without preloads the browser
+         finds them only after parsing it and the first render shifts when
+         they swap in. Vite rewrites these paths to the hashed files. -->
+    <link
+      rel="preload"
+      href="/node_modules/@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
     />
     <script>
       // Apply the stored or system theme before first paint; mirrors src/lib/theme.ts.

@@ -6,7 +6,7 @@ description: Update dependencies and keep the on-device tutor compatible and pri
 # Update dependencies
 
 Read `AGENTS.md`, `README.md`, and the dependency declarations, then run
-`make update-deps` to update npm dependencies, including exact pins and
+`make update-deps` to update npm dependencies, including exact pins,
 catalog entries, and frozen prek hooks. Review major upgrades before keeping
 them. Fix breaking APIs, types, lockfile drift, and lint or coverage
 failures without weakening checks.
@@ -26,9 +26,14 @@ failures without weakening checks.
 - Keep prek hooks frozen to full SHAs with version comments. Pin every GitHub
   Action and reusable workflow to a full SHA, including first-party ones.
 
+- Keep `PREK_VERSION` in `makefiles/hooks.mk` aligned with
+  `minimum_prek_version` in `prek.toml` and the reusable prek workflow.
+
 - Preserve the Piper patch in `patches/` and its `patchedDependencies` entry.
   Verify an upgrade still pins voice downloads and self-hosts runtime files;
-  do not drop the patch merely to make installation succeed.
+  do not drop the patch merely to make installation succeed. Keep the
+  WebLLM and Transformers declaration patches while upstream types require
+  them for `make typecheck` with `skipLibCheck: false`.
 
 ## Model and runtime supply chain
 
@@ -41,6 +46,13 @@ an audit failure. Keep `webLlmConfig()` on every applicable WebLLM call.
 Check that ONNX Runtime, phonemizer data, and worker assets remain self-hosted,
 base-path aware, and compatible with the upgraded packages. Preserve local
 Whisper recognition, Piper speech, and only `localService` fallback voices.
+
+## Quality policies
+
+Keep Stylelint limits tied to measured `src/index.css` values. Fallow uses the
+shared strict policy with committed baselines for existing findings; fix new
+findings, and prune resolved entries rather than growing those baselines.
+Keep the Lighthouse task, `.lighthouserc.json`, and Pages base path aligned.
 
 ## Browser skill
 

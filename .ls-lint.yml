@@ -1,31 +1,41 @@
+# Directory overrides replace inherited rules; keep each layer explicit.
 ls:
   .dir: kebab-case | regex:\.(github|agents)
   .*: kebab-case
   .md: kebab-case | regex:(README|AGENTS|DESIGN|LICENSE|SKILL)
   .toml: kebab-case | regex:_typos
   .ts: camelCase
+  .test.ts: camelCase
   .config.ts: kebab-case
   .d.ts: kebab-case
 
   src/components:
+    .dir: kebab-case
+    .*: kebab-case
     .tsx: PascalCase
     .ts: camelCase
 
   src:
     .dir: kebab-case
+    .*: kebab-case
     .ts: camelCase
     .test.ts: camelCase
     .tsx: PascalCase | regex:main
 
   tests/e2e:
+    .dir: kebab-case
+    .*: kebab-case
     .spec.ts: kebab-case
 
 ignore:
   - .git
+  # Vendored skills follow upstream conventions.
+  - .agents/skills
   - node_modules
   - dist
   - coverage
   - .fallow
+  - .lighthouseci
   - playwright-report
   - test-results
   - LICENSE

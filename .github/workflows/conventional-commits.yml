@@ -1,0 +1,19 @@
+name: Conventional Commits
+
+# Validates every pull-request commit and the proposed squash title. `edited`
+# re-checks a corrected title without re-running the heavier QA workflows.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: conventional-commits-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  conventional-commits:
+    uses: IndrajeetPatil/workflows/.github/workflows/conventional-commits.yaml@1eed36835d5c28e0ebf29957e7cac7f8b6640c92 # v3.0.2

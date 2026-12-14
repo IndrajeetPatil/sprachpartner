@@ -71,15 +71,21 @@ function ModelRow(
  * @returns The storage section.
  */
 function ModelStorage(): ReactElement {
-  const { models, persisted, remove } = useCachedModels();
+  const [open, setOpen] = useState(false);
+  const { models, persisted, remove } = useCachedModels(open);
   const total = (models ?? []).reduce((sum, model) => sum + model.megabytes, 0);
   return (
-    <details className="settings-disclosure mt-8">
+    <details
+      className="settings-disclosure mt-8"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
       <summary className="disclosure-label">
         <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
           <Icon name="download" />
           Downloaded models
-          <span className="folio-mark">{formatSize(total)}</span>
+          {models !== null && (
+            <span className="folio-mark">{formatSize(total)}</span>
+          )}
         </span>
       </summary>
       {models === null ? (

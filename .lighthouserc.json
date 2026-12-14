@@ -1,0 +1,29 @@
+{
+  "ci": {
+    "collect": {
+      "//": "`make lighthouse` builds for GitHub Pages (base /sprachpartner/) and serves that build with `vp preview`, so the audited page loads its assets from the same subpath as the deployed site. Lighthouse's default mobile throttling applies; assert the median of five runs so CI neither passes on one lucky sample nor fails on one or two slow ones.",
+      "startServerCommand": "PAGES_BASE=/sprachpartner/ vp preview --port 5187",
+      "startServerReadyPattern": "5187",
+      "url": ["http://127.0.0.1:5187/sprachpartner/"],
+      "numberOfRuns": 5
+    },
+    "assert": {
+      "//": "LHCI applies this top-level aggregationMethod to every assertion that does not set its own (@lhci/utils assertions.js merges it into each assertion's options).",
+      "aggregationMethod": "median",
+      "includePassedAssertions": true,
+      "assertions": {
+        "categories:performance": ["error", { "minScore": 0.9 }],
+        "categories:accessibility": ["error", { "minScore": 1 }],
+        "categories:best-practices": ["error", { "minScore": 1 }],
+        "categories:seo": ["error", { "minScore": 1 }],
+        "categories:agentic-browsing": ["error", { "minScore": 1 }],
+        "largest-contentful-paint": ["error", { "maxNumericValue": 3000 }],
+        "cumulative-layout-shift": ["error", { "maxNumericValue": 0.1 }],
+        "total-blocking-time": ["error", { "maxNumericValue": 150 }]
+      }
+    },
+    "upload": {
+      "target": "filesystem"
+    }
+  }
+}

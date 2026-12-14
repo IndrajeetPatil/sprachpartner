@@ -78,9 +78,10 @@ async function scan(): Promise<{ models: CachedModel[]; persisted: boolean }> {
 
 /**
  * The models this browser has cached, with a delete action.
+ * @param enabled - Scan only when the storage disclosure is open.
  * @returns Cached models (null while checking), persistence, and remove.
  */
-function useCachedModels(): {
+function useCachedModels(enabled: boolean): {
   models: CachedModel[] | null;
   persisted: boolean;
   remove: (model: CachedModel) => Promise<void>;
@@ -95,6 +96,9 @@ function useCachedModels(): {
   }, []);
 
   useEffect(() => {
+    if (!enabled) {
+      return undefined;
+    }
     let live = true;
     void scan().then((found) => {
       if (live) {
@@ -105,7 +109,7 @@ function useCachedModels(): {
     return () => {
       live = false;
     };
-  }, []);
+  }, [enabled]);
 
   const remove = useCallback(
     async (model: CachedModel) => {
