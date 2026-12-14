@@ -1,5 +1,6 @@
+import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
-import react from "@vitejs/plugin-react";
+import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig } from "vite-plus";
 
 // Vite+ configures the dev and build servers, the formatter (Oxfmt), the
@@ -159,5 +160,12 @@ export default defineConfig({
       "react-perf/jsx-no-new-array-as-prop": "off",
     },
   },
-  plugins: [react(), tailwindcss()],
+  // The React Compiler memoises components and hooks at build time, so the
+  // code has no manual useCallback or useMemo. The build fails on any
+  // component or hook it cannot compile.
+  plugins: [
+    react(),
+    babel({ presets: [reactCompilerPreset({ panicThreshold: "all_errors" })] }),
+    tailwindcss(),
+  ],
 });
