@@ -1,4 +1,4 @@
-name: Commit conventions
+name: Conventional Commits
 
 # Validates every pull-request commit and the proposed squash title. `edited`
 # re-checks a corrected title without re-running the heavier QA workflows.

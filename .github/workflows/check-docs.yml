@@ -1,4 +1,4 @@
-name: Docs
+name: check-docs
 
 # Link rot (lychee, reading lychee.toml) and spelling (typos), on pull
 # requests only.
@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: docs-pr-${{ github.ref }}
+  group: check-docs-pr-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

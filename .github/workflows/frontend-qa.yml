@@ -1,4 +1,4 @@
-name: Frontend QA
+name: frontend-qa
 
 # Every change reaches `main` through a pull request, so QA runs on pull
 # requests; pushes to `main` only deploy (see pages.yml).

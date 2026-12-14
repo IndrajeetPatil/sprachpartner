@@ -1,4 +1,4 @@
-name: E2E
+name: e2e
 
 # Playwright smoke tests. They never download a model, so they run on any
 # runner; Chromium's software WebGPU adapter enables the start flow.
