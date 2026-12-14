@@ -2,6 +2,16 @@
 // 16 kHz Whisper expects. Audio stays in memory and is never stored.
 import { WHISPER_RATE, concatChunks, resample, rms } from "./resample.ts";
 
+/**
+ * Stops every track of a microphone stream.
+ * @param stream - The stream, if one was opened.
+ */
+function releaseMicrophone(stream: MediaStream | null): void {
+  for (const track of stream?.getTracks() ?? []) {
+    track.stop();
+  }
+}
+
 /** Whisper reads at most 30 seconds at a time; previews use the latest. */
 const PREVIEW_SECONDS = 30;
 
@@ -59,9 +69,7 @@ class Recorder {
   // fallow-ignore-next-line unused-class-member
   async stop(): Promise<Float32Array> {
     const rate = this.context?.sampleRate ?? WHISPER_RATE;
-    for (const track of this.stream?.getTracks() ?? []) {
-      track.stop();
-    }
+    releaseMicrophone(this.stream);
     await this.context?.close();
     this.context = null;
     this.stream = null;

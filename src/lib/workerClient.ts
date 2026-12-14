@@ -40,6 +40,20 @@ function settle<T>(
 }
 
 /**
+ * Whether a message ends the load, and how.
+ * @param message - A worker message.
+ * @returns "ready", the load error, or null when the load continues.
+ */
+function loadOutcome(message: LoadMessage): "ready" | Error | null {
+  if (message.type === "ready") {
+    return "ready";
+  }
+  return message.type === "error" && message.id === null
+    ? new Error(message.message)
+    : null;
+}
+
+/**
  * Waits for the worker to report that a load finished.
  * @param target - The worker that is loading.
  * @param onProgress - Receives each progress message.
@@ -54,12 +68,17 @@ async function waitForLoad(
       const message = event.data;
       if (message.type === "progress") {
         onProgress(message);
-      } else if (message.type === "ready") {
-        target.removeEventListener("message", listener);
+        return;
+      }
+      const outcome = loadOutcome(message);
+      if (outcome === null) {
+        return;
+      }
+      target.removeEventListener("message", listener);
+      if (outcome === "ready") {
         resolve();
-      } else if (message.type === "error" && message.id === null) {
-        target.removeEventListener("message", listener);
-        reject(new Error(message.message));
+      } else {
+        reject(outcome);
       }
     };
     target.addEventListener("message", listener);

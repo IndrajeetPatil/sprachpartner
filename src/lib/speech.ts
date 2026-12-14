@@ -77,6 +77,20 @@ async function play(wav: Blob, run: number): Promise<void> {
 }
 
 /**
+ * Starts synthesising one sentence.
+ * @param sentences - The utterance's sentences.
+ * @param index - Which sentence.
+ * @returns Its audio, or null past the last sentence.
+ */
+function audioAt(
+  sentences: readonly string[],
+  index: number,
+): Promise<Blob> | null {
+  const sentence = sentences[index];
+  return sentence === undefined ? null : sentenceAudio(sentence);
+}
+
+/**
  * Speaks with Piper sentence by sentence: the next sentence is synthesised
  * while the current one plays.
  * @param text - Text to read.
@@ -84,13 +98,12 @@ async function play(wav: Blob, run: number): Promise<void> {
  */
 async function speakNatural(text: string, run: number): Promise<void> {
   const sentences = splitSentences(text);
-  let next = sentences[0] === undefined ? null : sentenceAudio(sentences[0]);
+  let next = audioAt(sentences, 0);
   // Sentences play one after another, so each await must finish in order.
   for (let index = 0; next !== null; index += 1) {
     // oxlint-disable-next-line no-await-in-loop
     const wav = await next;
-    const following = sentences[index + 1];
-    next = following === undefined ? null : sentenceAudio(following);
+    next = audioAt(sentences, index + 1);
     if (run !== generation) {
       return;
     }
@@ -107,14 +120,24 @@ function germanVoice(): SpeechSynthesisVoice | null {
   if (!("speechSynthesis" in globalThis)) {
     return null;
   }
-  const voices = speechSynthesis
-    .getVoices()
-    .filter((voice) => voice.lang.startsWith("de") && voice.localService);
+  return bestVoice(
+    speechSynthesis
+      .getVoices()
+      .filter((voice) => voice.lang.startsWith("de") && voice.localService),
+  );
+}
+
+/**
+ * Prefers the default de-DE voice, then any de-DE voice, then any German one.
+ * @param voices - On-device German voices.
+ * @returns The best voice, or null.
+ */
+function bestVoice(
+  voices: readonly SpeechSynthesisVoice[],
+): SpeechSynthesisVoice | null {
+  const standard = voices.filter((voice) => voice.lang === "de-DE");
   return (
-    voices.find((voice) => voice.lang === "de-DE" && voice.default) ??
-    voices.find((voice) => voice.lang === "de-DE") ??
-    voices[0] ??
-    null
+    standard.find((voice) => voice.default) ?? standard[0] ?? voices[0] ?? null
   );
 }
 
