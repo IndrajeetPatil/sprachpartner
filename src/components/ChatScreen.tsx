@@ -330,6 +330,9 @@ function ChatView(
       <div ref={end} />
       <Composer
         disabled={!ready || chat.replying}
+        updateBlocked={
+          chat.checking.size > 0 || Object.keys(chat.translating).length > 0
+        }
         speechReady={models.asr.status === "ready"}
         onSend={chat.send}
       />

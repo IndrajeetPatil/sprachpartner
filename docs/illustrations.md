@@ -1,6 +1,6 @@
 # Documentation illustration prompts
 
-Final prompts used for the three documentation figures.
+Final prompts used for the documentation figures.
 
 ## How Sprachpartner works
 
@@ -47,3 +47,21 @@ Band 3 heading “Browser storage”; three items: “IndexedDB”, “Cache Sto
 Band 4 heading “Tooling and hosting”; five items: “Vite+ (Vite, Rolldown, Oxlint, Oxfmt, Vitest)”, “pnpm”, “Playwright”, “GitHub Actions”, “GitHub Pages”. Give the Vite+ item extra width and break it over two lines if needed, preserving exact punctuation. Use a small black GitHub octocat for GitHub Pages.
 Spell every label exactly as listed, preserve capitalisation, and add no other words. Keep all labels fully legible and uncrowded.
 ```
+
+## How corrections work
+
+```text
+Documentation illustration for Sprachpartner. Landscape 3:2, 1800px wide. Flat #faf8f4 canvas, #201d18 ink, #5d574c muted labels, #e3ded2 thin rules, #14584d teal corrections, #9a3d2e rust strike-through. Large Fraunces-like serif title, Hanken Grotesk-like sans body. Match restrained paper and ink editorial style. No shadows gradients textures 3D coloured borders cards logos or decorative footers.
+Title "How corrections work".
+Two spacious horizontal sections separated by a neutral hairline.
+Upper heading "Small edits, whole messages".
+Show original German sentence exactly "Meine Fahrrad ist neu. Ich fahre damit zur Arbeit."
+Below use thin arrow to corrected display, where only "Meine" is struck through in rust, followed by "Mein" in teal, then unchanged text "Fahrrad ist neu. Ich fahre damit zur Arbeit."
+Below show exact note "Only the article changes. The second sentence stays."
+Lower heading "An unchecked message stays unchecked".
+Show a simple outline document icon labelled "Unusable response or timeout", thin arrow to untouched text "Meine Fahrrad ist neu. Ich fahre damit zur Arbeit." and a simple underline action "Check again".
+Final note "The tutor replies first. Corrections follow in the background."
+Every quoted text exact, generous spacing, readable labels. No invented additional labels.
+```
+
+Generated with the built-in image tool. No external icons or logos.

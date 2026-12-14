@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { KeyboardEvent, ReactElement } from "react";
 
 import { Icon } from "./Icon.tsx";
+import { UpdateNotice } from "./UpdateNotice.tsx";
 import { useRecorder } from "./useRecorder.ts";
 
 /** Scales microphone loudness to the meter's width. */
@@ -145,6 +146,15 @@ function MicButton(
   );
 }
 
+function updateBusy(
+  disabled: boolean,
+  busy: boolean,
+  state: string,
+  text: string,
+): boolean {
+  return disabled || busy || state !== "idle" || text !== "";
+}
+
 /**
  * The learner's input: speak with the microphone or type.
  * @param props - Whether input is accepted, whether speech is ready, and the send handler.
@@ -153,6 +163,7 @@ function MicButton(
 function Composer(
   props: Readonly<{
     disabled: boolean;
+    updateBlocked: boolean;
     speechReady: boolean;
     onSend: (text: string, source: "voice" | "typed") => void;
   }>,
@@ -168,6 +179,14 @@ function Composer(
   };
   return (
     <div className="sticky bottom-0 border-t border-line bg-bg pt-3 pb-4">
+      <UpdateNotice
+        blocked={updateBusy(
+          props.disabled,
+          props.updateBlocked,
+          recorder.state,
+          text,
+        )}
+      />
       <LiveTranscript recorder={recorder} />
       {recorder.error === null ? null : (
         <p
