@@ -252,6 +252,12 @@ async function complete(
   return stripThinking(reply.choices[0]?.message.content ?? "");
 }
 
+function checkResult(timedOut: boolean, raw: string, text: string) {
+  return timedOut
+    ? ("timeout" as const)
+    : (parseFeedback(raw, text) ?? ("format" as const));
+}
+
 /** A correction that takes longer than this is abandoned. */
 const CHECK_TIMEOUT_MS = 60_000;
 
@@ -261,15 +267,15 @@ const CHECK_TIMEOUT_MS = 60_000;
  * @param tutorText - The tutor's preceding message.
  * @param source - Speech or keyboard.
  * @param level - Learner level.
- * @returns Corrections, or null when the check ran out of time or the
- *   model's output was unusable.
+ * @returns Corrections or the reason the check failed.
  */
 async function checkSentence(
   text: string,
   tutorText: string,
   source: "voice" | "typed",
   level: Level,
-): Promise<Feedback | null> {
+  retry: boolean,
+): Promise<Feedback | NonNullable<Message["checkFailure"]>> {
   // The timer starts when the check reaches the model, not while it waits
   // behind the tutor's reply in the queue.
   return exclusive(async (queuedAt) => {
@@ -278,15 +284,18 @@ async function checkSentence(
       timedOut = true;
       interrupt();
     }, CHECK_TIMEOUT_MS);
+    let raw: string;
     try {
-      const raw = await complete(
-        feedbackMessages(text, tutorText, source, level),
+      raw = await complete(
+        feedbackMessages(text, tutorText, source, level, retry),
         queuedAt,
       );
-      return timedOut ? null : parseFeedback(raw, text);
+    } catch {
+      return timedOut ? "timeout" : "error";
     } finally {
       clearTimeout(timer);
     }
+    return checkResult(timedOut, raw, text);
   });
 }
 

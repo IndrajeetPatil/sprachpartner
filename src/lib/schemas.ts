@@ -39,6 +39,7 @@ const messageSchema = z.object({
   feedback: feedbackSchema.optional(),
   /** The correction check was abandoned, so the sentence is unchecked. */
   unchecked: z.boolean().optional(),
+  checkFailure: z.enum(["timeout", "format", "error"]).optional(),
   translation: z.string().optional(),
 });
 type Message = z.infer<typeof messageSchema>;
@@ -83,7 +84,7 @@ export {
   LEVELS,
   CORRECTION_TYPES,
   levelSchema,
-  correctionTypeSchema,
+  correctionSchema,
   conversationSchema,
   vocabEntrySchema,
   settingsSchema,

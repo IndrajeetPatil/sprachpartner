@@ -178,6 +178,8 @@ function MessageList(
             key={message.id}
             message={message}
             checking={chat.checking.has(message.id)}
+            canCheck={props.ready && !chat.replying}
+            onCheck={chat.recheck}
           />
         ),
       )}

@@ -34,6 +34,11 @@ The GPU runs one model call at a time, so the reply always goes first and
 the correction check queues behind it. The voice starts speaking the first
 sentence while the rest of the reply is still streaming.
 
+The checker proposes short edits. The app applies each to a unique phrase
+in your original message, preserving the rest. If a check times out, fails,
+or produces no usable feedback, choose **Check again** on that message to
+retry without asking the tutor for another reply.
+
 ![Timeline of one turn: you speak or type, see the live transcript, and send; the GPU queue streams the tutor reply and then runs the correction check; the voice worker synthesises the reply sentence by sentence and plays it.](docs/images/turn-lifecycle.webp)
 
 ### Tech stack

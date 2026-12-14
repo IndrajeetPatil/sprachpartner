@@ -1,8 +1,9 @@
 // Prompts for the tutor and the parser for its corrections. The tutor's
 // replies and the corrections come from separate calls: small models hold a
 // conversation better when they are not also correcting.
-import { CORRECTION_TYPES, correctionTypeSchema } from "./schemas.ts";
+import { CORRECTION_TYPES, correctionSchema } from "./schemas.ts";
 import type { Correction, Feedback, Level, Message } from "./schemas.ts";
+import { splitSentences } from "./sentences.ts";
 
 interface ChatTurn {
   role: "system" | "user" | "assistant";
@@ -96,136 +97,154 @@ function feedbackMessages(
   tutorText: string,
   source: "voice" | "typed",
   level: Level,
+  retry = false,
 ): ChatTurn[] {
   const system = [
-    `You correct a ${level} German learner's sentence. Flag only real mistakes, never style.`,
+    `You correct a ${level} German learner's message. Check every sentence. Flag only real mistakes, never style.`,
     source === "voice" ? VOICE_RULES : TYPED_RULES,
-    "If the sentence is correct, reply exactly: OK",
-    "Otherwise reply with the minimally corrected sentence on the first line, then one line per mistake:",
+    "If the entire message is correct, reply exactly: OK",
+    "Otherwise output ONLY one line per mistake. Never rewrite the message.",
+    "Copy the shortest unique phrase from the learner exactly (1–5 words). Keep every fact. Use a nearby word for insertions or deletions.",
+    "Format:",
     "wrong -> right | type | reason in at most ten English words",
     `type is one of: ${CORRECTION_TYPES.join(", ")}.`,
     "Example input: Gestern ich habe mit meine Freundin Pizza gegessen",
     "Example reply:",
-    "Gestern habe ich mit meiner Freundin Pizza gegessen.",
     "ich habe -> habe ich | word-order | The verb comes second in a main clause.",
     "meine -> meiner | grammar | 'mit' takes the dative.",
   ].join("\n");
+  const reminder = retry
+    ? "\nReturn just OK or short edits like: eine Buch -> ein Buch | grammar | Buch is neuter."
+    : "";
   const context = tutorText === "" ? "" : `Tutor asked: ${tutorText}\n`;
   return [
     { role: "system", content: system },
-    { role: "user", content: `${context}Learner: ${learnerText}` },
+    { role: "user", content: `${context}Learner: ${learnerText}${reminder}` },
   ];
 }
 
-/**
- * Lower-cased words without punctuation, for comparing sentences and
- * finding a correction's words in what the learner said.
- * @param text - Any text.
- * @returns Words joined by single spaces.
- */
-function plain(text: string): string {
-  return text
-    .toLowerCase()
-    .replaceAll(/[^\p{L}\p{N}\s]/gu, " ")
-    .split(/\s+/u)
-    .filter((word) => word !== "")
-    .join(" ");
-}
+// Only short, single-clause substitutions can reach the diff. In particular,
+// neither a rewritten sentence nor an explanation is a replacement.
+const PHRASE = /^[\p{L}\p{M}\p{N}]+(?:[-’' ][\p{L}\p{M}\p{N}]+)*$/u;
 
-/**
- * A trimmed field of a split line, empty when missing.
- * @param parts - The split line.
- * @param index - Field position.
- * @returns The field.
- */
-function field(parts: readonly string[], index: number): string {
-  return parts[index]?.trim() ?? "";
-}
-
-/**
- * Whether a correction changes something the learner actually said.
- * @param wrong - The words to replace.
- * @param fixed - Their replacement.
- * @param original - The learner's sentence.
- * @returns True when the correction is worth showing.
- */
-function isUsable(wrong: string, fixed: string, original: string): boolean {
+function localEdit(wrong: string, right: string): boolean {
+  const before = wrong.split(" ").length;
+  const after = right.split(" ").length;
   return (
-    wrong !== "" &&
-    fixed !== "" &&
-    wrong !== fixed &&
-    ` ${plain(original)} `.includes(` ${plain(wrong)} `)
+    PHRASE.test(wrong) &&
+    PHRASE.test(right) &&
+    Math.max(before, after) <= 5 &&
+    Math.abs(before - after) <= 1
   );
 }
 
-/**
- * One "wrong -> right | type | reason" line.
- * @param line - A line of model output.
- * @param original - The learner's sentence.
- * @returns The correction, or null when the line is malformed, a no-op, or
- *   names words the learner never used.
- */
-function correctionLine(line: string, original: string): Correction | null {
-  const sides = line.split("->");
-  const wrong = field(sides, 0);
-  const parts = field(sides, 1).split("|");
-  const fixed = field(parts, 0);
-  const type = correctionTypeSchema.safeParse(field(parts, 1).toLowerCase());
-  if (!type.success || !isUsable(wrong, fixed, original)) {
+function correctionLine(line: string): Correction | null {
+  const [pair = "", category = "", ...reason] = line.split("|");
+  const [wrong = "", right = "", extra] = pair
+    .split(/->|→/u)
+    .map((part) => part.trim());
+  if (extra !== undefined || wrong === right || !localEdit(wrong, right)) {
     return null;
   }
-  return {
+  const parsed = correctionSchema.safeParse({
     wrong,
-    right: fixed,
-    type: type.data,
-    explanation: parts.slice(2).join("|").trim(),
-  };
+    right,
+    type: category.trim().toLowerCase(),
+    explanation: reason.join("|").trim(),
+  });
+  return parsed.success ? parsed.data : null;
 }
 
-/**
- * Feedback for a corrected first line and the correction lines after it.
- * @param corrected - The model's corrected sentence.
- * @param original - The learner's sentence.
- * @param lines - Every non-empty line of the reply.
- * @returns The feedback; unchanged when nothing really changed.
- */
-function feedbackFor(
-  corrected: string,
-  original: string,
-  lines: readonly string[],
-): Feedback {
-  const corrections = lines
-    .filter((line) => line.includes("->"))
-    .map((line) => correctionLine(line, original))
-    .filter((correction) => correction !== null);
-  return plain(corrected) === plain(original) && corrections.length === 0
-    ? { corrected: original, corrections: [] }
-    : { corrected, corrections };
+interface Edit {
+  start: number;
+  end: number;
+  correction: Correction;
 }
 
-/**
- * Reads the model's corrections. Model output is untrusted, so this never
- * throws: unusable output returns null, which the app shows as "not
- * checked" rather than as a correct sentence. Corrections of words the
- * learner never said, and no-op corrections, are dropped.
- * @param raw - The model's reply.
- * @param original - The learner's sentence.
- * @returns Validated feedback, or null.
- */
+/** Find exactly one whole phrase, always in the untouched original. */
+function locate(original: string, correction: Correction): Edit | null {
+  // PHRASE excludes all regular expression metacharacters.
+  const boundary = String.raw`[\p{L}\p{M}\p{N}’'-]`;
+  const pattern = new RegExp(
+    `(?<!${boundary})${correction.wrong}(?!${boundary})`,
+    "gu",
+  );
+  const match = pattern.exec(original);
+  if (!match) {
+    return null;
+  }
+  const start = match.index;
+  pattern.lastIndex = start + 1;
+  return pattern.test(original)
+    ? null
+    : { start, end: start + correction.wrong.length, correction };
+}
+
+/** Apply from right to left so earlier offsets remain valid. */
+function applyEdits(original: string, edits: Edit[]): Feedback | null {
+  if (edits.length === 0) {
+    return null;
+  }
+  let corrected = original;
+  let limit = original.length;
+  const corrections: Correction[] = [];
+  for (const { start, end, correction } of edits.toSorted(
+    (a, b) => b.start - a.start,
+  )) {
+    if (end > limit) {
+      return null;
+    }
+    corrected =
+      corrected.slice(0, start) + correction.right + corrected.slice(end);
+    corrections.unshift(correction);
+    limit = start;
+  }
+  return { corrected, corrections };
+}
+
+/** Only an explicit, standalone OK can mark the message correct. */
 function parseFeedback(raw: string, original: string): Feedback | null {
   const lines = raw
-    .replaceAll(/```[a-z]*/gu, "")
     .split("\n")
     .map((line) => line.trim())
-    .filter((line) => line !== "");
-  const [first] = lines;
-  if (first === undefined) {
-    return null;
-  }
-  if (/^ok\b/iu.test(first)) {
+    .filter((line) => line !== "" && !/^```[a-z]*$/iu.test(line));
+  if (lines.length === 1 && /^ok[.!]?$/iu.test(lines[0] ?? "")) {
     return { corrected: original, corrections: [] };
   }
-  return first.includes("->") ? null : feedbackFor(first, original, lines);
+  const edits = lines
+    .map(correctionLine)
+    .filter((correction) => correction !== null)
+    .map((correction) => locate(original, correction))
+    .filter((edit) => edit !== null);
+  return applyEdits(original, edits);
+}
+
+function unsafeRewrite(text: string, corrected: string): boolean {
+  return (
+    (/[|→]|->/u.test(corrected) && !/[|→]|->/u.test(text)) ||
+    splitSentences(corrected).length < splitSentences(text).length
+  );
+}
+
+/** A saved rewrite that lost sentences or leaked markup needs a fresh check. */
+function restoreCheck(message: Message): Message {
+  const { feedback, text } = message;
+  if (message.role !== "learner") {
+    return message;
+  }
+  if (feedback === undefined) {
+    return { ...message, unchecked: true };
+  }
+  const { corrected } = feedback;
+  if (unsafeRewrite(text, corrected)) {
+    return {
+      ...message,
+      feedback: undefined,
+      unchecked: true,
+      checkFailure: "format",
+    };
+  }
+  return message;
 }
 
 /**
@@ -251,6 +270,7 @@ export {
   replyMessages,
   feedbackMessages,
   parseFeedback,
+  restoreCheck,
   translateMessages,
 };
 export type { ChatTurn };

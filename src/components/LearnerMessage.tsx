@@ -53,34 +53,54 @@ function SourceLabel(
   );
 }
 
-/**
- * Correct, unchecked, or being checked.
- * @param props - The message and whether it is being checked now.
- * @returns The status badges.
- */
-function MessageStatus(
-  props: Readonly<{ message: Message; checking: boolean }>,
-): ReactElement {
+interface LearnerProps {
+  message: Message;
+  checking: boolean;
+  canCheck: boolean;
+  onCheck: (message: Message) => void;
+}
+
+const FAILURE_TEXT = {
+  timeout: "Check timed out",
+  format: "Unusable model response",
+  error: "Model error",
+};
+
+function failureText(reason: Message["checkFailure"]): string {
+  return reason === undefined ? "Not checked" : FAILURE_TEXT[reason];
+}
+
+function MessageStatus(props: Readonly<LearnerProps>): ReactElement | null {
+  const { message, checking } = props;
+  if (checking) {
+    return <span className="ml-auto">Wird geprüft… · Checking…</span>;
+  }
+  if (isCorrect(message)) {
+    return (
+      <span className="chip chip-accent ml-auto">
+        <Icon
+          name="check"
+          size="sm"
+        />
+        Richtig
+      </span>
+    );
+  }
+  if (message.unchecked !== true) {
+    return null;
+  }
   return (
-    <>
-      {isCorrect(props.message) ? (
-        <span className="chip chip-accent ml-auto">
-          <Icon
-            name="check"
-            size="sm"
-          />
-          Richtig
-        </span>
-      ) : null}
-      {props.message.unchecked === true ? (
-        <span className="ml-auto">
-          Nicht geprüft · Could not check this sentence
-        </span>
-      ) : null}
-      {props.checking ? (
-        <span className="ml-auto">Wird geprüft… · Checking…</span>
-      ) : null}
-    </>
+    <span className="ml-auto inline-flex flex-wrap items-center gap-x-2">
+      <span>Nicht geprüft · {failureText(message.checkFailure)}</span>
+      <button
+        type="button"
+        className="link min-h-9 disabled:opacity-50"
+        disabled={!props.canCheck}
+        onClick={() => props.onCheck(message)}
+      >
+        Check again
+      </button>
+    </span>
   );
 }
 
@@ -112,17 +132,12 @@ function MessageBody(props: Readonly<{ message: Message }>): ReactElement {
  * @param props - The message and whether it is being checked now.
  * @returns The message row.
  */
-function LearnerMessage(
-  props: Readonly<{ message: Message; checking: boolean }>,
-): ReactElement {
+function LearnerMessage(props: Readonly<LearnerProps>): ReactElement {
   return (
     <li className="ml-auto w-full max-w-[85%] rounded-lg border border-line bg-bg-alt px-4 py-3">
-      <p className="mb-1 flex items-center gap-2 text-[13px] text-muted">
+      <p className="mb-1 flex flex-wrap items-center gap-2 text-[13px] text-muted">
         <SourceLabel source={props.message.source} />
-        <MessageStatus
-          message={props.message}
-          checking={props.checking}
-        />
+        <MessageStatus {...props} />
       </p>
       <MessageBody message={props.message} />
     </li>
