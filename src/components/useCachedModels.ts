@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   asrStored,
@@ -61,11 +61,23 @@ async function isCached(model: CachedModel): Promise<boolean> {
   return check(model.id);
 }
 
+/** Cached models, and whether storage is persistent. */
+interface Scan {
+  models: CachedModel[];
+  persisted: boolean;
+}
+
+/** What the hook reports before the first scan. */
+const NOT_SCANNED = { models: null, persisted: false };
+
+/** Deletes a cached model of each kind. */
+const REMOVERS = { llm: deleteLlm, asr: deleteAsr, voice: deleteVoice };
+
 /**
  * Checks the cache for every candidate.
  * @returns Cached models and whether storage is persistent.
  */
-async function scan(): Promise<{ models: CachedModel[]; persisted: boolean }> {
+async function scan(): Promise<Scan> {
   const all = candidates();
   const flags = await Promise.all(
     all.map(async (model) => isCached(model).catch(() => false)),
@@ -86,43 +98,30 @@ function useCachedModels(enabled: boolean): {
   persisted: boolean;
   remove: (model: CachedModel) => Promise<void>;
 } {
-  const [models, setModels] = useState<CachedModel[] | null>(null);
-  const [persisted, setPersisted] = useState(false);
-
-  const refresh = useCallback(async () => {
-    const found = await scan();
-    setModels(found.models);
-    setPersisted(found.persisted);
-  }, []);
+  const [found, setFound] = useState<Scan | null>(null);
 
   useEffect(() => {
     if (!enabled) {
       return undefined;
     }
     let live = true;
-    void scan().then((found) => {
+    void (async () => {
+      const next = await scan();
       if (live) {
-        setModels(found.models);
-        setPersisted(found.persisted);
+        setFound(next);
       }
-    });
+    })();
     return () => {
       live = false;
     };
   }, [enabled]);
 
-  const remove = useCallback(
-    async (model: CachedModel) => {
-      const remover = { llm: deleteLlm, asr: deleteAsr, voice: deleteVoice }[
-        model.kind
-      ];
-      await remover(model.id);
-      await refresh();
-    },
-    [refresh],
-  );
+  const remove = async (model: CachedModel) => {
+    await REMOVERS[model.kind](model.id);
+    setFound(await scan());
+  };
 
-  return { models, persisted, remove };
+  return { ...(found ?? NOT_SCANNED), remove };
 }
 
 export { useCachedModels };

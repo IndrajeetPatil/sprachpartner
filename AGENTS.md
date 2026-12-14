@@ -69,6 +69,11 @@ personal browser profile for app tests or screenshots.
   `index.html` asset paths that Vite rewrites to hashed, base-prefixed files,
   such as the font preloads.
 
+- The React Compiler memoises every component and hook, so write no
+  `useCallback`, `useMemo`, or `memo`. The build fails on code it cannot
+  compile, such as `try` with `finally` inside a component or hook; move that
+  code into a plain async function.
+
 - `@mlc-ai/web-llm` is imported dynamically so the home screen stays small.
   Cache inspection and cached-model warm-up wait for user interaction.
 

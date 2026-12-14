@@ -27,5 +27,6 @@
     "maxCrap": 21
   },
   "entry": ["public/recorder-worklet.js", "src/lib/*Worker.ts"],
-  "supportEntry": ["scripts/checkModels.ts"]
+  "supportEntry": ["scripts/checkModels.ts"],
+  "ignoreDependencies": ["@types/babel__traverse"]
 }
