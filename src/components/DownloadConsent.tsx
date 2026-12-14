@@ -61,7 +61,8 @@ function DownloadConsent(
       <p className="mt-2 max-w-2xl text-muted">
         The tutor runs on this device, so its models must be downloaded once.
         The browser keeps them afterwards; later conversations download nothing,
-        even offline.
+        even offline. Make sure the device has at least {formatSize(total)} of
+        free disk space.
       </p>
       <ul className="mt-4 max-w-md">
         {props.downloads.map((item) => (
