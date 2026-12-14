@@ -105,7 +105,7 @@ The design tokens mirror `src/index.css`.
 
 - Distinguish the current destination with `aria-current`, a quiet neutral
   background, and accent ink. Topic and filter choices use faint backgrounds;
-  selected choices also use an underline and `aria-pressed`. Do not rely on
+  selected choices also use semibold text and `aria-pressed`. Do not rely on
   colour alone.
 
 - Use neutral hairline borders for panels, chips, alerts, and disclosures.
