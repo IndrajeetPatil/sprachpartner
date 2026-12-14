@@ -86,15 +86,21 @@ function ModelRoles(
     >
       <div>
         <dt className="inline">Tutor, corrections, and translation · </dt>
-        <dd className="inline text-ink">{modelLabel(LLM_OPTIONS, model)}</dd>
+        <dd className="inline-block max-w-full wrap-anywhere text-ink">
+          {modelLabel(LLM_OPTIONS, model)}
+        </dd>
       </div>
       <div>
         <dt className="inline">Speech recognition · </dt>
-        <dd className="inline text-ink">{modelLabel(ASR_OPTIONS, asrModel)}</dd>
+        <dd className="inline-block max-w-full wrap-anywhere text-ink">
+          {modelLabel(ASR_OPTIONS, asrModel)}
+        </dd>
       </div>
       <div>
         <dt className="inline">Voice · </dt>
-        <dd className="inline text-ink">{voiceLabel(voiceModel)}</dd>
+        <dd className="inline-block max-w-full wrap-anywhere text-ink">
+          {voiceLabel(voiceModel)}
+        </dd>
       </div>
     </dl>
   );
@@ -280,11 +286,13 @@ function ChatControls(props: Readonly<{ chat: Chat }>): ReactElement {
  * Keeps the newest message in view as the conversation grows.
  * @returns A ref for an element at the end of the conversation.
  */
-function useScrollToEnd() {
+function useScrollToEnd(messageCount: number, draft: string) {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" });
-  });
+    if (messageCount > 0 || draft !== "") {
+      end.current?.scrollIntoView({ block: "end" });
+    }
+  }, [messageCount, draft]);
   return end;
 }
 
@@ -304,7 +312,7 @@ function ChatView(
 ): ReactElement {
   const { chat, models } = props;
   const ready = models.llm.status === "ready";
-  const end = useScrollToEnd();
+  const end = useScrollToEnd(props.conversation.messages.length, chat.draft);
   return (
     <div className="flex min-h-[calc(100dvh-4rem)] flex-col">
       <ChatHeader conversation={props.conversation} />
