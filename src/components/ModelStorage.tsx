@@ -33,7 +33,7 @@ function ModelRow(
           <span className="text-sm text-muted">Delete {size}?</span>
           <button
             type="button"
-            className="btn min-h-9 border-rust/40 text-rust"
+            className="btn min-h-9 border-line text-rust"
             disabled={deleting}
             onClick={() => {
               setDeleting(true);
@@ -74,16 +74,14 @@ function ModelStorage(): ReactElement {
   const { models, persisted, remove } = useCachedModels();
   const total = (models ?? []).reduce((sum, model) => sum + model.megabytes, 0);
   return (
-    <section
-      className="mt-14"
-      aria-labelledby="models-heading"
-    >
-      <h2
-        id="models-heading"
-        className="text-heading"
-      >
-        Gespeicherte Modelle · Downloaded models
-      </h2>
+    <details className="settings-disclosure mt-8">
+      <summary className="disclosure-label">
+        <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+          <Icon name="download" />
+          Downloaded models
+          <span className="folio-mark">{formatSize(total)}</span>
+        </span>
+      </summary>
       {models === null ? (
         <p className="mt-3 text-muted">Checking the browser's storage…</p>
       ) : models.length === 0 ? (
@@ -110,7 +108,7 @@ function ModelStorage(): ReactElement {
           </ul>
         </>
       )}
-    </section>
+    </details>
   );
 }
 

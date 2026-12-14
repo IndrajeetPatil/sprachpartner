@@ -17,9 +17,16 @@ function Masthead(props: Readonly<{ route: Route }>): ReactElement {
       <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-5 py-3 md:px-8">
         <a
           href="#/"
-          className="font-serif text-lg font-semibold"
+          aria-label="Sprachpartner"
+          className="flex min-w-0 items-center gap-2 font-serif text-lg font-semibold"
         >
-          Sprachpartner
+          <img
+            src={`${import.meta.env.BASE_URL}favicon.svg`}
+            alt=""
+            width={28}
+            height={28}
+          />
+          <span className="hidden min-[400px]:inline">Sprachpartner</span>
         </a>
         <nav
           aria-label="Main"
@@ -27,21 +34,27 @@ function Masthead(props: Readonly<{ route: Route }>): ReactElement {
         >
           <a
             href="#/"
-            className="btn btn-quiet min-h-9 px-3 text-sm aria-[current=page]:text-accent"
+            className="btn btn-quiet btn-icon nav-action"
+            aria-label="Gespräche"
+            data-tip="Gespräche"
             aria-current={current("home")}
           >
-            Gespräche
+            <Icon
+              name="chat"
+              size="xl"
+            />
           </a>
           <a
             href="#/vocabulary"
-            className="btn btn-quiet min-h-9 px-3 text-sm aria-[current=page]:text-accent"
+            className="btn btn-quiet btn-icon nav-action"
+            aria-label="Wortschatz"
+            data-tip="Wortschatz"
             aria-current={current("vocabulary")}
           >
             <Icon
               name="book"
-              size="md"
+              size="xl"
             />
-            Wortschatz
           </a>
           <ThemeToggle />
         </nav>
