@@ -110,7 +110,6 @@ async function exclusive<T>(
   return result;
 }
 let loadedModel = "";
-let loading: Promise<void> | null = null;
 let progressListener: (report: InitProgressReport) => void = () => {};
 
 /**
@@ -125,40 +124,31 @@ async function loadLlm(
   onProgress: (report: InitProgressReport) => void,
 ): Promise<void> {
   progressListener = onProgress;
-  if (engine !== null && loadedModel === model) {
-    return;
-  }
-  if (loading !== null) {
-    // Another load is running, possibly of a different model: wait for it,
-    // then load this one if it is still not the loaded model.
-    await loading;
-    return loadLlm(model, onProgress);
-  }
-  loading = (async () => {
-    try {
-      if (engine === null) {
-        // Loaded on demand: the library is large and the home screen needs none of it.
-        const { CreateWebWorkerMLCEngine } = await import("@mlc-ai/web-llm");
-        engine = await CreateWebWorkerMLCEngine(
-          new Worker(new URL("llmWorker.ts", import.meta.url), {
-            type: "module",
-          }),
-          model,
-          {
-            appConfig: await webLlmConfig(),
-            initProgressCallback: (report) => progressListener(report),
-          },
-        );
-      } else {
-        engine.setInitProgressCallback((report) => progressListener(report));
-        await engine.reload(model);
-      }
-      loadedModel = model;
-    } finally {
-      loading = null;
+  // A warm-up or a previous chat may still be using the same worker.
+  return exclusive(async () => {
+    if (engine !== null && loadedModel === model) {
+      return;
     }
-  })();
-  return loading;
+    loadedModel = "";
+    if (engine === null) {
+      // Loaded on demand: the library is large and the home screen needs none of it.
+      const { CreateWebWorkerMLCEngine } = await import("@mlc-ai/web-llm");
+      engine = await CreateWebWorkerMLCEngine(
+        new Worker(new URL("llmWorker.ts", import.meta.url), {
+          type: "module",
+        }),
+        model,
+        {
+          appConfig: await webLlmConfig(),
+          initProgressCallback: (report) => progressListener(report),
+        },
+      );
+    } else {
+      engine.setInitProgressCallback((report) => progressListener(report));
+      await engine.reload(model);
+    }
+    loadedModel = model;
+  });
 }
 
 /**
@@ -252,24 +242,31 @@ async function complete(
   return stripThinking(reply.choices[0]?.message.content ?? "");
 }
 
+function checkResult(timedOut: boolean, raw: string, text: string) {
+  return timedOut
+    ? ("timeout" as const)
+    : (parseFeedback(raw, text) ?? ("format" as const));
+}
+
 /** A correction that takes longer than this is abandoned. */
 const CHECK_TIMEOUT_MS = 60_000;
 
 /**
- * Checks one learner sentence.
+ * Checks one learner message.
  * @param text - What the learner said.
  * @param tutorText - The tutor's preceding message.
  * @param source - Speech or keyboard.
  * @param level - Learner level.
- * @returns Corrections, or null when the check ran out of time or the
- *   model's output was unusable.
+ * @param retry - Whether to prompt with a fresh example.
+ * @returns Corrections or the reason the check failed.
  */
 async function checkSentence(
   text: string,
   tutorText: string,
   source: "voice" | "typed",
   level: Level,
-): Promise<Feedback | null> {
+  retry: boolean,
+): Promise<Feedback | NonNullable<Message["checkFailure"]>> {
   // The timer starts when the check reaches the model, not while it waits
   // behind the tutor's reply in the queue.
   return exclusive(async (queuedAt) => {
@@ -278,15 +275,18 @@ async function checkSentence(
       timedOut = true;
       interrupt();
     }, CHECK_TIMEOUT_MS);
+    let raw: string;
     try {
-      const raw = await complete(
-        feedbackMessages(text, tutorText, source, level),
+      raw = await complete(
+        feedbackMessages(text, tutorText, source, level, retry),
         queuedAt,
       );
-      return timedOut ? null : parseFeedback(raw, text);
+    } catch {
+      return timedOut ? "timeout" : "error";
     } finally {
       clearTimeout(timer);
     }
+    return checkResult(timedOut, raw, text);
   });
 }
 

@@ -199,7 +199,7 @@ function Composer(
           id="composer"
           className="input min-h-12 flex-1 resize-none py-2.5"
           rows={1}
-          placeholder="Sprich oder tippe auf Deutsch…"
+          placeholder="Deine Antwort…"
           value={text}
           disabled={recorder.state === "recording"}
           onChange={(event) => setText(event.target.value)}

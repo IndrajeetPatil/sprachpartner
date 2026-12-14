@@ -1,7 +1,8 @@
+import { DEFAULT_ASR, DEFAULT_LLM } from "./models.ts";
 // The only storage: an IndexedDB database in this browser. Nothing is sent
 // anywhere. Every read is validated, so a corrupt record is skipped rather
 // than breaking the app.
-import { DEFAULT_ASR, DEFAULT_LLM } from "./models.ts";
+import { restoreCheck } from "./prompts.ts";
 import {
   conversationSchema,
   settingsSchema,
@@ -102,7 +103,9 @@ async function listConversations(): Promise<Conversation[]> {
 async function getConversation(id: string): Promise<Conversation | null> {
   const row: unknown = await done((await store(CONVERSATIONS)).get(id));
   const parsed = conversationSchema.safeParse(row);
-  return parsed.success ? parsed.data : null;
+  return parsed.success
+    ? { ...parsed.data, messages: parsed.data.messages.map(restoreCheck) }
+    : null;
 }
 
 /**

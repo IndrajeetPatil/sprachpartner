@@ -25,7 +25,10 @@ async function voiceWanted(settings: Settings): Promise<boolean> {
  * Loads every model in the settings that is already cached.
  * @param settings - The learner's model choices.
  */
-async function warmUp(settings: Settings): Promise<void> {
+async function warmUp(
+  settings: Settings,
+  active: () => boolean,
+): Promise<void> {
   if ((await webGpuProblem()) !== null) {
     return;
   }
@@ -39,6 +42,9 @@ async function warmUp(settings: Settings): Promise<void> {
     [voiceWanted(settings), async () => loadVoice(quiet)],
   ];
   const cached = await Promise.all(loads.map(async ([isCached]) => isCached));
+  if (!active()) {
+    return;
+  }
   // Speech and voice run on other workers, so they load alongside the model.
   await Promise.all(
     loads.filter((_, index) => cached[index]).map(async ([, load]) => load()),

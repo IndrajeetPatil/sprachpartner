@@ -25,7 +25,6 @@ type Update = (
 type Latest = RefObject<Conversation | null>;
 
 interface Chat {
-  conversation: Conversation | null | undefined;
   /** The tutor is writing; the learner waits for the question. */
   replying: boolean;
   /** The tutor's reply as it streams in. */
@@ -35,6 +34,7 @@ interface Chat {
   /** Translations in progress, by message id; empty until text arrives. */
   translating: Readonly<Record<string, string>>;
   error: string | null;
+  recheck: (message: Message) => void;
   send: (text: string, source: "voice" | "typed") => void;
   translateMessage: (id: string) => void;
   retry: () => void;
@@ -94,37 +94,15 @@ function changeMessage(
 }
 
 /**
- * Records a check's result on the learner's message.
- * @param base - The conversation.
- * @param id - The learner's message.
- * @param feedback - The check's result, or null when it could not check.
- * @returns The updated conversation.
- */
-function recordFeedback(
-  base: Conversation,
-  id: string,
-  feedback: Feedback | null,
-): Conversation {
-  return changeMessage(base, id, (message) =>
-    feedback === null
-      ? { ...message, unchecked: true }
-      : { ...message, feedback },
-  );
-}
-
-/**
  * Vocabulary entries for each correction of a learner's sentence.
- * @param feedback - The check's result, or null.
+ * @param feedback - The check's result.
  * @param conversationId - Where the sentence was said.
  * @returns The entries; none when nothing was corrected.
  */
 function vocabularyEntries(
-  feedback: Feedback | null,
+  feedback: Feedback,
   conversationId: string,
 ): VocabEntry[] {
-  if (feedback === null) {
-    return [];
-  }
   return feedback.corrections.map((correction) => ({
     id: newId(),
     ...correction,
@@ -260,9 +238,18 @@ async function assess(
     tutorText,
     learner.source ?? "typed",
     level,
+    learner.unchecked === true,
   );
-  await update((base) => recordFeedback(base, learner.id, feedback));
-  await addVocabulary(vocabularyEntries(feedback, idOf(latest)));
+  await update((base) =>
+    changeMessage(base, learner.id, (message) =>
+      typeof feedback === "string"
+        ? { ...message, unchecked: true, checkFailure: feedback }
+        : { ...message, feedback, unchecked: false, checkFailure: undefined },
+    ),
+  );
+  if (typeof feedback !== "string") {
+    await addVocabulary(vocabularyEntries(feedback, idOf(latest)));
+  }
 }
 
 /**
@@ -359,13 +346,23 @@ function useCheck(latest: Latest, update: Update) {
   ) => {
     setChecking((ids) => new Set(ids).add(learner.id));
     await assess(learner, tutorText, level, latest, update)
-      .catch(async () =>
-        update((base) => recordFeedback(base, learner.id, null)),
-      )
+      .catch(() => console.warn("Could not save the correction check."))
       .finally(() => setChecking((ids) => withoutId(ids, learner.id)));
   };
 
-  return { checking, check };
+  const recheck = (learner: Message) => {
+    const current = latest.current;
+    if (current === null || checking.has(learner.id)) {
+      return;
+    }
+    const index = current.messages.findIndex(
+      (message) => message.id === learner.id,
+    );
+    const context = lastTutorText(current.messages.slice(0, index));
+    void check(learner, context, current.level);
+  };
+
+  return { checking, check, recheck };
 }
 
 /**
@@ -449,7 +446,7 @@ function useOpening(
  * @returns Ids being checked and the send action.
  */
 function useSend(latest: Latest, update: Update, reply: () => Promise<void>) {
-  const { checking, check } = useCheck(latest, update);
+  const { checking, check, recheck } = useCheck(latest, update);
   const send = (text: string, source: "voice" | "typed") => {
     const current = latest.current;
     if (current === null) {
@@ -466,20 +463,24 @@ function useSend(latest: Latest, update: Update, reply: () => Promise<void>) {
       await Promise.all([replied, checked]);
     })();
   };
-  return { checking, send };
+  return { checking, send, recheck };
 }
 
 /**
  * Drives one conversation. The tutor replies first, so the conversation never
  * waits on the correction check, which then runs in the background; every
  * step is saved as it lands.
- * @param id - Conversation id.
+ * @param state - The open conversation and updater.
  * @param modelReady - Whether the language model can generate.
  * @param voice - Voice for reading replies aloud, or null for silence.
  * @returns Conversation state and actions.
  */
-function useChat(id: string, modelReady: boolean, voice: Voice): Chat {
-  const { conversation, latest, update } = useConversation(id);
+function useChat(
+  state: ReturnType<typeof useConversation>,
+  modelReady: boolean,
+  voice: Voice,
+): Chat {
+  const { conversation, latest, update } = state;
   const { replying, draft, error, setError, reply } = useReply(
     latest,
     update,
@@ -492,13 +493,13 @@ function useChat(id: string, modelReady: boolean, voice: Voice): Chat {
   );
 
   useOpening(modelReady, conversation, reply);
-  const { checking, send } = useSend(latest, update, reply);
+  const { checking, send, recheck } = useSend(latest, update, reply);
 
   return {
-    conversation,
     replying,
     draft,
     checking,
+    recheck,
     translating,
     error,
     send,
@@ -508,4 +509,4 @@ function useChat(id: string, modelReady: boolean, voice: Voice): Chat {
   };
 }
 
-export { useChat };
+export { useChat, useConversation };

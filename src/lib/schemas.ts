@@ -39,6 +39,7 @@ const messageSchema = z.object({
   feedback: feedbackSchema.optional(),
   /** The correction check was abandoned, so the sentence is unchecked. */
   unchecked: z.boolean().optional(),
+  checkFailure: z.enum(["timeout", "format", "error"]).optional(),
   translation: z.string().optional(),
 });
 type Message = z.infer<typeof messageSchema>;
@@ -48,6 +49,9 @@ const conversationSchema = z.object({
   topic: z.string(),
   level: levelSchema,
   model: z.string(),
+  asrModel: z.string().optional(),
+  /** Piper voice id or "system". Earlier conversations only recorded the tutor. */
+  voiceModel: z.string().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
   messages: z.array(messageSchema),
@@ -83,7 +87,7 @@ export {
   LEVELS,
   CORRECTION_TYPES,
   levelSchema,
-  correctionTypeSchema,
+  correctionSchema,
   conversationSchema,
   vocabEntrySchema,
   settingsSchema,

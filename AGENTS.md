@@ -61,7 +61,9 @@ personal browser profile for app tests or screenshots.
   and still reading older records.
 
 - Model output is untrusted: `parseFeedback` must never throw, and malformed
-  output degrades to "not checked", never to "correct".
+  output degrades to "not checked", never to "correct". Only a standalone
+  OK confirms a message. Build inline feedback from short, unambiguous edits
+  to the original text so a missing sentence cannot become a deletion.
 
 - The tutor's reply and the correction check are separate calls, and the
   reply always runs first. The check answers in plain lines, not JSON:

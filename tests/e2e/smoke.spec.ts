@@ -254,3 +254,35 @@ test("tooltips support keyboard focus, hover, wrapping, and dismissal", async ({
   await toggle.hover();
   await expect(tooltip).toBeVisible();
 });
+
+test("reopening uses the conversation's models after settings change", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await page.getByText("Practice settings", { exact: true }).click();
+  const tutor = page.getByRole("combobox", { name: "Tutor model" });
+  const speech = page.getByRole("combobox", { name: "Speech recogniser" });
+  const voice = page.getByRole("combobox", { name: "Tutor's voice" });
+  await tutor.selectOption("Qwen3.5-4B-q4f16_1-MLC");
+  await speech.selectOption("onnx-community/whisper-base");
+  await voice.selectOption("system");
+  await page.getByRole("button", { name: "Gespräch beginnen" }).click();
+  await expect(page.getByLabel("Conversation models")).toContainText(
+    "Qwen 3.5 4B",
+  );
+  const chat = page.url();
+  await page.getByRole("link", { name: "Not now" }).click();
+  await page.getByText("Practice settings", { exact: true }).click();
+  await tutor.selectOption("gemma-4-E2B-it-q4f16_1-MLC");
+  await speech.selectOption("onnx-community/whisper-small");
+  await voice.selectOption("natural");
+  await page.goto(chat);
+  await page.reload();
+  const models = page.getByLabel("Conversation models");
+  await expect(models).toContainText("Qwen 3.5 4B");
+  await expect(models).toContainText("Whisper base");
+  await expect(models).toContainText("System voice");
+  await expect(page.getByText("Tutor: Qwen 3.5 4B")).toBeVisible();
+  await expect(page.getByText("Speech: Whisper base")).toBeVisible();
+  await expect(page.getByText(/Voice: Thorsten/u)).toHaveCount(0);
+});
