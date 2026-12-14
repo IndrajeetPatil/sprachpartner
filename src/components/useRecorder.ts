@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { isTranscribing, transcribe } from "../lib/asr.ts";
 import { Recorder } from "../lib/recorder.ts";
 import { rms } from "../lib/resample.ts";
 import { SILENCE_RMS } from "../lib/transcript.ts";
-import { useLatest } from "./useLatest.ts";
 
 type RecorderState = "idle" | "recording" | "transcribing";
 
@@ -163,9 +162,8 @@ function useRecorder(onTranscript: (text: string) => void): UseRecorder {
   const view = useRecorderView();
   const { setState, setInterim, setLevel, setError } = view;
   const session = useSession();
-  const onTranscriptRef = useLatest(onTranscript);
 
-  const start = useCallback(() => {
+  const start = () => {
     setError(null);
     setInterim("");
     const next = new Recorder();
@@ -181,9 +179,9 @@ function useRecorder(onTranscript: (text: string) => void): UseRecorder {
       setState("recording");
       session.watch(next, setInterim);
     })();
-  }, [session, setError, setInterim, setLevel, setState]);
+  };
 
-  const finish = useCallback(() => {
+  const finish = () => {
     const current = session.end();
     if (current === null) {
       return;
@@ -191,7 +189,7 @@ function useRecorder(onTranscript: (text: string) => void): UseRecorder {
     setState("transcribing");
     setLevel(0);
     finalTranscript(current)
-      .then((text) => onTranscriptRef.current(text))
+      .then(onTranscript)
       .catch((caught: unknown) => {
         setError(caught instanceof Error ? caught.message : String(caught));
       })
@@ -199,7 +197,7 @@ function useRecorder(onTranscript: (text: string) => void): UseRecorder {
         setState("idle");
         setInterim("");
       });
-  }, [onTranscriptRef, session, setError, setInterim, setLevel, setState]);
+  };
 
   return {
     state: view.state,

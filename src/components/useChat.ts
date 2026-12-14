@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import { addVocabulary, getConversation, saveConversation } from "../lib/db.ts";
@@ -218,6 +218,54 @@ function tutorMessage(text: string): Message {
 }
 
 /**
+ * Streams one tutor reply, saves it, and reads it aloud.
+ * @param current - The conversation so far.
+ * @param onDraft - Receives the reply as it streams.
+ * @param update - Saves changes to the conversation.
+ * @param voice - The latest voice choice.
+ */
+async function answer(
+  current: Conversation,
+  onDraft: (text: string) => void,
+  update: Update,
+  voice: RefObject<Voice>,
+): Promise<void> {
+  const text = await streamTutorReply(
+    current,
+    onDraft,
+    voice.current === "natural",
+  );
+  const message = tutorMessage(text);
+  await update((base) => appendMessage(base, message));
+  readAloud(text, voice.current);
+}
+
+/**
+ * Checks one learner sentence, saves the feedback, and collects corrections.
+ * @param learner - The learner's message.
+ * @param tutorText - The tutor message it answers.
+ * @param level - The conversation's level.
+ * @param latest - The latest conversation.
+ * @param update - Saves changes to it.
+ */
+async function assess(
+  learner: Message,
+  tutorText: string,
+  level: Conversation["level"],
+  latest: Latest,
+  update: Update,
+): Promise<void> {
+  const feedback = await checkSentence(
+    learner.text,
+    tutorText,
+    learner.source ?? "typed",
+    level,
+  );
+  await update((base) => recordFeedback(base, learner.id, feedback));
+  await addVocabulary(vocabularyEntries(feedback, idOf(latest)));
+}
+
+/**
  * Loads a conversation and saves every change to it.
  * @param id - Conversation id.
  * @returns The conversation, a ref to its latest state, and the updater.
@@ -230,7 +278,7 @@ function useConversation(id: string) {
   const latest = useRef<Conversation | null>(null);
 
   /** Applies a change to the latest conversation and saves it. */
-  const update: Update = useCallback(async (change) => {
+  const update: Update = async (change) => {
     const current = latest.current;
     if (current === null) {
       return;
@@ -239,7 +287,7 @@ function useConversation(id: string) {
     latest.current = next;
     setConversation(next);
     await saveConversation(next);
-  }, []);
+  };
 
   useEffect(() => {
     let live = true;
@@ -276,7 +324,7 @@ function useReply(latest: Latest, update: Update, voice: Voice) {
   const [error, setError] = useState<string | null>(null);
   const voiceRef = useLatest(voice);
 
-  const reply = useCallback(async () => {
+  const reply = async () => {
     const current = latest.current;
     if (current === null) {
       return;
@@ -284,22 +332,13 @@ function useReply(latest: Latest, update: Update, voice: Voice) {
     setError(null);
     setReplying(true);
     setDraft("");
-    try {
-      const text = await streamTutorReply(
-        current,
-        setDraft,
-        voiceRef.current === "natural",
-      );
-      const message = tutorMessage(text);
-      await update((base) => appendMessage(base, message));
-      readAloud(text, voiceRef.current);
-    } catch (caught: unknown) {
-      setError(messageOf(caught));
-    } finally {
-      setReplying(false);
-      setDraft("");
-    }
-  }, [latest, update, voiceRef]);
+    await answer(current, setDraft, update, voiceRef)
+      .catch((caught: unknown) => setError(messageOf(caught)))
+      .finally(() => {
+        setReplying(false);
+        setDraft("");
+      });
+  };
 
   return { replying, draft, error, setError, reply };
 }
@@ -313,30 +352,18 @@ function useReply(latest: Latest, update: Update, voice: Voice) {
 function useCheck(latest: Latest, update: Update) {
   const [checking, setChecking] = useState<ReadonlySet<string>>(new Set());
 
-  const check = useCallback(
-    async (
-      learner: Message,
-      tutorText: string,
-      level: Conversation["level"],
-    ) => {
-      setChecking((ids) => new Set(ids).add(learner.id));
-      try {
-        const feedback = await checkSentence(
-          learner.text,
-          tutorText,
-          learner.source ?? "typed",
-          level,
-        );
-        await update((base) => recordFeedback(base, learner.id, feedback));
-        await addVocabulary(vocabularyEntries(feedback, idOf(latest)));
-      } catch {
-        await update((base) => recordFeedback(base, learner.id, null));
-      } finally {
-        setChecking((ids) => withoutId(ids, learner.id));
-      }
-    },
-    [latest, update],
-  );
+  const check = async (
+    learner: Message,
+    tutorText: string,
+    level: Conversation["level"],
+  ) => {
+    setChecking((ids) => new Set(ids).add(learner.id));
+    await assess(learner, tutorText, level, latest, update)
+      .catch(async () =>
+        update((base) => recordFeedback(base, learner.id, null)),
+      )
+      .finally(() => setChecking((ids) => withoutId(ids, learner.id)));
+  };
 
   return { checking, check };
 }
@@ -367,31 +394,28 @@ function useTranslations(
 ) {
   const [translating, setTranslating] = useState<Record<string, string>>({});
 
-  const translateMessage = useCallback(
-    (messageId: string) => {
-      const target = latest.current?.messages.find(
-        (message) => message.id === messageId,
-      );
-      if (target === undefined) {
-        return;
-      }
-      const progress = (partial: string) =>
-        setTranslating((all) => ({ ...all, [messageId]: partial }));
-      progress("");
-      translate(target.text, progress)
-        .then(async (translation) =>
-          update((base) =>
-            changeMessage(base, messageId, (message) => ({
-              ...message,
-              translation,
-            })),
-          ),
-        )
-        .catch((caught: unknown) => onError(messageOf(caught)))
-        .finally(() => setTranslating((all) => withoutKey(all, messageId)));
-    },
-    [latest, update, onError],
-  );
+  const translateMessage = (messageId: string) => {
+    const target = latest.current?.messages.find(
+      (message) => message.id === messageId,
+    );
+    if (target === undefined) {
+      return;
+    }
+    const progress = (partial: string) =>
+      setTranslating((all) => ({ ...all, [messageId]: partial }));
+    progress("");
+    translate(target.text, progress)
+      .then(async (translation) =>
+        update((base) =>
+          changeMessage(base, messageId, (message) => ({
+            ...message,
+            translation,
+          })),
+        ),
+      )
+      .catch((caught: unknown) => onError(messageOf(caught)))
+      .finally(() => setTranslating((all) => withoutKey(all, messageId)));
+  };
 
   return { translating, translateMessage };
 }
@@ -426,25 +450,22 @@ function useOpening(
  */
 function useSend(latest: Latest, update: Update, reply: () => Promise<void>) {
   const { checking, check } = useCheck(latest, update);
-  const send = useCallback(
-    (text: string, source: "voice" | "typed") => {
-      const current = latest.current;
-      if (current === null) {
-        return;
-      }
-      const learner = learnerMessage(text, source);
-      const tutorText = lastTutorText(current.messages);
-      void (async () => {
-        await update((base) => appendMessage(base, learner));
-        // The reply is queued first so the conversation keeps moving; the
-        // check follows on the same model and fills in the corrections.
-        const replied = reply();
-        const checked = check(learner, tutorText, current.level);
-        await Promise.all([replied, checked]);
-      })();
-    },
-    [check, latest, reply, update],
-  );
+  const send = (text: string, source: "voice" | "typed") => {
+    const current = latest.current;
+    if (current === null) {
+      return;
+    }
+    const learner = learnerMessage(text, source);
+    const tutorText = lastTutorText(current.messages);
+    void (async () => {
+      await update((base) => appendMessage(base, learner));
+      // The reply is queued first so the conversation keeps moving; the
+      // check follows on the same model and fills in the corrections.
+      const replied = reply();
+      const checked = check(learner, tutorText, current.level);
+      await Promise.all([replied, checked]);
+    })();
+  };
   return { checking, send };
 }
 
