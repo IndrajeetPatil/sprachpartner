@@ -6,9 +6,10 @@ description: Update dependencies and keep the on-device tutor compatible and pri
 # Update dependencies
 
 Read `AGENTS.md`, `README.md`, and the dependency declarations, then run
-`make update-deps` to update npm dependencies and frozen prek hooks. Fix
-breaking APIs, types, lockfile drift, and lint or coverage failures without
-weakening checks.
+`make update-deps` to update npm dependencies, including exact pins and
+catalog entries, and frozen prek hooks. Review major upgrades before keeping
+them. Fix breaking APIs, types, lockfile drift, and lint or coverage
+failures without weakening checks.
 
 ## Canonical pins
 
