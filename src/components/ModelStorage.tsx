@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ReactElement } from "react";
 
 import { formatSize } from "../lib/models.ts";
+import { DisclosureSummary } from "./DisclosureSummary.tsx";
 import { Icon } from "./Icon.tsx";
 import { useCachedModels } from "./useCachedModels.ts";
 import type { CachedModel } from "./useCachedModels.ts";
@@ -128,10 +129,10 @@ function ModelStorage(): ReactElement {
   const total = (models ?? []).reduce((sum, model) => sum + model.megabytes, 0);
   return (
     <details
-      className="settings-disclosure mt-8"
+      className="group settings-disclosure mt-8"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary className="disclosure-label">
+      <DisclosureSummary>
         <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
           <Icon name="download" />
           Downloaded models
@@ -139,7 +140,7 @@ function ModelStorage(): ReactElement {
             <span className="folio-mark">{formatSize(total)}</span>
           )}
         </span>
-      </summary>
+      </DisclosureSummary>
       <StorageContents
         cached={cached}
         total={total}

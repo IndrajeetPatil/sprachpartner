@@ -34,12 +34,12 @@ const config: Config = {
     "declaration-block-no-duplicate-custom-properties": true,
 
     // Size: raw counts of what the stylesheet contains.
-    "projectwallace/max-file-size": 9009,
-    "projectwallace/max-lines-of-code": 267,
-    "projectwallace/max-rules": 48,
+    "projectwallace/max-file-size": 8927,
+    "projectwallace/max-lines-of-code": 264,
+    "projectwallace/max-rules": 47,
     "projectwallace/max-atrules": 8,
-    "projectwallace/max-selectors": 56,
-    "projectwallace/max-declarations": 203,
+    "projectwallace/max-selectors": 55,
+    "projectwallace/max-declarations": 201,
     "projectwallace/max-comments": 3,
     "projectwallace/max-comment-size": 379,
     "projectwallace/max-embedded-content-size": 466,
@@ -54,11 +54,11 @@ const config: Config = {
     "projectwallace/max-average-selectors-per-rule": 2,
     "projectwallace/max-average-declarations-per-rule": 4,
     "projectwallace/max-average-selector-complexity": 2,
-    "projectwallace/max-average-selector-specificity": [0, 1.1429, 0.1965],
-    "projectwallace/max-important-ratio": 0.0099,
+    "projectwallace/max-average-selector-specificity": [0, 1.1455, 0.1819],
+    "projectwallace/max-important-ratio": 0.01,
     "projectwallace/max-spacing-resets": 1,
-    "projectwallace/min-selector-uniqueness-ratio": 0.9464,
-    "projectwallace/min-declaration-uniqueness-ratio": 0.7093,
+    "projectwallace/min-selector-uniqueness-ratio": 0.9454,
+    "projectwallace/min-declaration-uniqueness-ratio": 0.7064,
 
     // Design tokens: how many distinct values the design uses.
     "projectwallace/max-unique-colors": 25,

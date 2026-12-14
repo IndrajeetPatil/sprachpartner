@@ -7,6 +7,7 @@ import {
   formatSize,
 } from "../lib/models.ts";
 import type { Settings } from "../lib/schemas.ts";
+import { DisclosureSummary } from "./DisclosureSummary.tsx";
 import { Icon } from "./Icon.tsx";
 
 /** What every model choice shows: its id, name, note, and download size. */
@@ -125,13 +126,13 @@ function VoiceSettings(props: SettingsProps): ReactElement {
 function PracticeSettings(props: SettingsProps): ReactElement {
   const { settings, onSettings } = props;
   return (
-    <details className="settings-disclosure">
-      <summary className="disclosure-label">
+    <details className="group settings-disclosure">
+      <DisclosureSummary>
         <span className="inline-flex items-center gap-2">
           <Icon name="settings" />
           Practice settings
         </span>
-      </summary>
+      </DisclosureSummary>
       <p className="mt-3 text-sm text-muted">
         Models download only after you confirm. Then they run from this
         browser’s cache.

@@ -12,6 +12,7 @@ import type { Conversation, Settings } from "../lib/schemas.ts";
 import { TOPICS } from "../lib/topics.ts";
 import { warmUp } from "../lib/warmUp.ts";
 import { webGpuProblem } from "../lib/webgpu.ts";
+import { DisclosureSummary } from "./DisclosureSummary.tsx";
 import { Icon } from "./Icon.tsx";
 import { ModelStorage } from "./ModelStorage.tsx";
 import { PracticeSettings } from "./PracticeSettings.tsx";
@@ -207,10 +208,10 @@ function TopicPicker(
           onTopic={props.onTopic}
         />
       </div>
-      <details className="mt-2">
-        <summary className="disclosure-label w-fit text-sm">
+      <details className="group mt-2">
+        <DisclosureSummary className="w-fit text-sm">
           More topics
-        </summary>
+        </DisclosureSummary>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <TopicChoices
             topics={TOPICS.slice(FEATURED_TOPICS)}
