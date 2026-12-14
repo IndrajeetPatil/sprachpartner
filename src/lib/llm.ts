@@ -110,7 +110,6 @@ async function exclusive<T>(
   return result;
 }
 let loadedModel = "";
-let loading: Promise<void> | null = null;
 let progressListener: (report: InitProgressReport) => void = () => {};
 
 /**
@@ -125,40 +124,31 @@ async function loadLlm(
   onProgress: (report: InitProgressReport) => void,
 ): Promise<void> {
   progressListener = onProgress;
-  if (engine !== null && loadedModel === model) {
-    return;
-  }
-  if (loading !== null) {
-    // Another load is running, possibly of a different model: wait for it,
-    // then load this one if it is still not the loaded model.
-    await loading;
-    return loadLlm(model, onProgress);
-  }
-  loading = (async () => {
-    try {
-      if (engine === null) {
-        // Loaded on demand: the library is large and the home screen needs none of it.
-        const { CreateWebWorkerMLCEngine } = await import("@mlc-ai/web-llm");
-        engine = await CreateWebWorkerMLCEngine(
-          new Worker(new URL("llmWorker.ts", import.meta.url), {
-            type: "module",
-          }),
-          model,
-          {
-            appConfig: await webLlmConfig(),
-            initProgressCallback: (report) => progressListener(report),
-          },
-        );
-      } else {
-        engine.setInitProgressCallback((report) => progressListener(report));
-        await engine.reload(model);
-      }
-      loadedModel = model;
-    } finally {
-      loading = null;
+  // A warm-up or a previous chat may still be using the same worker.
+  return exclusive(async () => {
+    if (engine !== null && loadedModel === model) {
+      return;
     }
-  })();
-  return loading;
+    loadedModel = "";
+    if (engine === null) {
+      // Loaded on demand: the library is large and the home screen needs none of it.
+      const { CreateWebWorkerMLCEngine } = await import("@mlc-ai/web-llm");
+      engine = await CreateWebWorkerMLCEngine(
+        new Worker(new URL("llmWorker.ts", import.meta.url), {
+          type: "module",
+        }),
+        model,
+        {
+          appConfig: await webLlmConfig(),
+          initProgressCallback: (report) => progressListener(report),
+        },
+      );
+    } else {
+      engine.setInitProgressCallback((report) => progressListener(report));
+      await engine.reload(model);
+    }
+    loadedModel = model;
+  });
 }
 
 /**

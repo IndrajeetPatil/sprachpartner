@@ -41,6 +41,11 @@ retry without asking the tutor for another reply.
 
 ![Timeline of one turn: you speak or type, see the live transcript, and send; the GPU queue streams the tutor reply and then runs the correction check; the voice worker synthesises the reply sentence by sentence and plays it.](docs/images/turn-lifecycle.webp)
 
+Each conversation shows the model for replies, corrections, and translations,
+the speech recogniser, and the selected voice. Reopening it uses those choices.
+Older conversations use your current settings for speech choices marked
+*Not recorded*. Automatic playback always follows your current preference.
+
 ### Tech stack
 
 ![The tech stack in four bands: interface (React, Tailwind CSS, TypeScript, and Zod), on-device AI (WebLLM with Gemma 4 E2B, Transformers.js with Whisper, Piper TTS with the Thorsten voice, ONNX Runtime Web, and WebGPU), browser storage (IndexedDB, Cache Storage, and the Origin Private File System), and tooling and hosting (Vite+, pnpm, Playwright, GitHub Actions, and GitHub Pages).](docs/images/tech-stack.webp)

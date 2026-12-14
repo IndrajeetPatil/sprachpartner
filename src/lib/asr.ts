@@ -51,10 +51,17 @@ async function loadAsr(
   if (ready === model) {
     return;
   }
-  if (loading?.model === model) {
-    loading.onProgress = onProgress;
-    return loading.promise;
+  // The worker's ready message has no model id. Finish any warm-up
+  // before requesting a different recogniser for a reopened chat.
+  if (loading !== null) {
+    if (loading.model === model) {
+      loading.onProgress = onProgress;
+      return loading.promise;
+    }
+    await loading.promise.catch(() => undefined);
+    return loadAsr(model, onProgress);
   }
+  ready = "";
   const promise = waitForLoad(getWorker(), (progress) =>
     loading?.onProgress(progress),
   ).then(

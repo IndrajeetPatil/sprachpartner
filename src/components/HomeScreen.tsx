@@ -7,6 +7,7 @@ import {
   saveConversation,
 } from "../lib/db.ts";
 import { newId } from "../lib/ids.ts";
+import { VOICE_OPTION } from "../lib/models.ts";
 import { LEVELS, levelSchema } from "../lib/schemas.ts";
 import type { Conversation, Settings } from "../lib/schemas.ts";
 import { TOPICS } from "../lib/topics.ts";
@@ -80,14 +81,16 @@ type SettingsProps = Readonly<{
  */
 function useWarmOnIntent(settings: Settings): void {
   useEffect(() => {
+    let active = true;
     const warm = () => {
       window.removeEventListener("pointerdown", warm);
       window.removeEventListener("keydown", warm);
-      void warmUp(settings).catch(() => undefined);
+      void warmUp(settings, () => active).catch(() => undefined);
     };
     window.addEventListener("pointerdown", warm, { once: true });
     window.addEventListener("keydown", warm, { once: true });
     return () => {
+      active = false;
       window.removeEventListener("pointerdown", warm);
       window.removeEventListener("keydown", warm);
     };
@@ -137,6 +140,8 @@ async function startConversation(
     topic: topic.trim(),
     level: settings.level,
     model: settings.llmModel,
+    asrModel: settings.asrModel,
+    voiceModel: settings.voice === "natural" ? VOICE_OPTION.id : "system",
     createdAt: now,
     updatedAt: now,
     messages: [],

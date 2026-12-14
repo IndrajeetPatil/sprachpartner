@@ -1,6 +1,13 @@
 import { useEffect, useRef } from "react";
 import type { ReactElement } from "react";
 
+import {
+  LLM_OPTIONS,
+  ASR_OPTIONS,
+  VOICE_OPTION,
+  llmOption,
+  asrOption,
+} from "../lib/models.ts";
 import type { Conversation, Settings } from "../lib/schemas.ts";
 import { canSpeak } from "../lib/speech.ts";
 import { Composer } from "./Composer.tsx";
@@ -9,7 +16,7 @@ import { Icon } from "./Icon.tsx";
 import { LearnerMessage } from "./LearnerMessage.tsx";
 import { ModelStatus } from "./ModelStatus.tsx";
 import { TutorMessage } from "./TutorMessage.tsx";
-import { useChat } from "./useChat.ts";
+import { useChat, useConversation } from "./useChat.ts";
 import { useDownloadPlan } from "./useDownloadPlan.ts";
 import { useModels } from "./useModels.ts";
 import type { ModelState } from "./useModels.ts";
@@ -52,6 +59,47 @@ function ConversationFallback(
   );
 }
 
+function voiceLabel(id: string | undefined): string {
+  if (id === VOICE_OPTION.id) {
+    return "Piper · Thorsten";
+  }
+  return id === "system" ? "System voice" : (id ?? "Not recorded");
+}
+
+function modelLabel(
+  options: readonly { id: string; label: string }[],
+  id: string | undefined,
+): string {
+  return (
+    options.find((option) => option.id === id)?.label ?? id ?? "Not recorded"
+  );
+}
+
+function ModelRoles(
+  props: Readonly<{ conversation: Conversation }>,
+): ReactElement {
+  const { model, asrModel, voiceModel } = props.conversation;
+  return (
+    <dl
+      aria-label="Conversation models"
+      className="flex w-full flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted sm:pl-12"
+    >
+      <div>
+        <dt className="inline">Tutor, corrections, and translation · </dt>
+        <dd className="inline text-ink">{modelLabel(LLM_OPTIONS, model)}</dd>
+      </div>
+      <div>
+        <dt className="inline">Speech recognition · </dt>
+        <dd className="inline text-ink">{modelLabel(ASR_OPTIONS, asrModel)}</dd>
+      </div>
+      <div>
+        <dt className="inline">Voice · </dt>
+        <dd className="inline text-ink">{voiceLabel(voiceModel)}</dd>
+      </div>
+    </dl>
+  );
+}
+
 /**
  * Back link, topic, and level.
  * @param props - The conversation.
@@ -75,6 +123,7 @@ function ChatHeader(
         {topic === "" ? "Freies Gespräch" : topic}
       </h1>
       <span className="chip chip-accent">{level}</span>
+      <ModelRoles conversation={props.conversation} />
     </div>
   );
 }
@@ -280,13 +329,31 @@ function ChatView(
   );
 }
 
-/**
- * One conversation with the tutor.
- * @param props - Conversation id and settings.
- * @returns The chat screen.
- */
-function ChatScreen(
-  props: Readonly<{ id: string; settings: Settings }>,
+/** Older conversations use the current speech settings where no choice was saved. */
+function conversationSettings(
+  conversation: Conversation,
+  settings: Settings,
+): Settings {
+  return {
+    ...settings,
+    llmModel: llmOption(conversation.model).id,
+    asrModel: asrOption(conversation.asrModel ?? settings.asrModel).id,
+    voice:
+      conversation.voiceModel === undefined
+        ? settings.voice
+        : conversation.voiceModel === "system"
+          ? "system"
+          : "natural",
+  };
+}
+
+/** Mount only after the saved choices are available, before checking the cache. */
+function ChatSession(
+  props: Readonly<{
+    state: ReturnType<typeof useConversation>;
+    conversation: Conversation;
+    settings: Settings;
+  }>,
 ): ReactElement {
   const { settings } = props;
   const natural = settings.voice === "natural";
@@ -298,18 +365,31 @@ function ChatScreen(
     natural,
   );
   const ready = models.llm.status === "ready";
-  const chat = useChat(props.id, ready, replyVoice(settings));
-  const { conversation } = chat;
-  if (conversation === undefined || conversation === null) {
-    return <ConversationFallback conversation={conversation} />;
-  }
+  const chat = useChat(props.state, ready, replyVoice(settings));
   return (
     <ChatView
-      conversation={conversation}
+      conversation={props.conversation}
       chat={chat}
       plan={plan}
       models={models}
       natural={natural}
+    />
+  );
+}
+
+function ChatScreen(
+  props: Readonly<{ id: string; settings: Settings }>,
+): ReactElement {
+  const state = useConversation(props.id);
+  const { conversation } = state;
+  if (conversation === undefined || conversation === null) {
+    return <ConversationFallback conversation={conversation} />;
+  }
+  return (
+    <ChatSession
+      state={state}
+      conversation={conversation}
+      settings={conversationSettings(conversation, props.settings)}
     />
   );
 }

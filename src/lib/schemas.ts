@@ -49,6 +49,9 @@ const conversationSchema = z.object({
   topic: z.string(),
   level: levelSchema,
   model: z.string(),
+  asrModel: z.string().optional(),
+  /** Piper voice id or "system". Earlier conversations only recorded the tutor. */
+  voiceModel: z.string().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
   messages: z.array(messageSchema),

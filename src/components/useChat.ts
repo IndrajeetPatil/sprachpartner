@@ -25,7 +25,6 @@ type Update = (
 type Latest = RefObject<Conversation | null>;
 
 interface Chat {
-  conversation: Conversation | null | undefined;
   /** The tutor is writing; the learner waits for the question. */
   replying: boolean;
   /** The tutor's reply as it streams in. */
@@ -471,13 +470,17 @@ function useSend(latest: Latest, update: Update, reply: () => Promise<void>) {
  * Drives one conversation. The tutor replies first, so the conversation never
  * waits on the correction check, which then runs in the background; every
  * step is saved as it lands.
- * @param id - Conversation id.
+ * @param state - The open conversation and updater.
  * @param modelReady - Whether the language model can generate.
  * @param voice - Voice for reading replies aloud, or null for silence.
  * @returns Conversation state and actions.
  */
-function useChat(id: string, modelReady: boolean, voice: Voice): Chat {
-  const { conversation, latest, update } = useConversation(id);
+function useChat(
+  state: ReturnType<typeof useConversation>,
+  modelReady: boolean,
+  voice: Voice,
+): Chat {
+  const { conversation, latest, update } = state;
   const { replying, draft, error, setError, reply } = useReply(
     latest,
     update,
@@ -493,7 +496,6 @@ function useChat(id: string, modelReady: boolean, voice: Voice): Chat {
   const { checking, send, recheck } = useSend(latest, update, reply);
 
   return {
-    conversation,
     replying,
     draft,
     checking,
@@ -507,4 +509,4 @@ function useChat(id: string, modelReady: boolean, voice: Voice): Chat {
   };
 }
 
-export { useChat };
+export { useChat, useConversation };
