@@ -6,9 +6,12 @@ answers, and marks mistakes Grammarly-style: wrong words struck through in
 red, corrections in green, likely mispronunciations underlined.
 
 > [!NOTE]
-> Everything runs on your device. Speech recognition, the language model,
-> and storage all live in the browser; nothing you say or type is sent
-> anywhere. The only network traffic is the one-off model download.
+> Everything you say stays on your device. Speech recognition, the language
+> model, and storage all live in the browser; nothing you say or type is sent
+> anywhere. The network carries only the one-off model download and, as on the
+> rest of indrapatil.com, Google Analytics visit counts. The in-app
+> [privacy page](https://www.indrapatil.com/sprachpartner/#/datenschutz) has
+> the details.
 
 **Try it:** <https://www.indrapatil.com/sprachpartner/>
 

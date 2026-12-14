@@ -3,7 +3,13 @@ import { useEffect, useState } from "react";
 type Route =
   | { name: "home" }
   | { name: "chat"; id: string }
-  | { name: "vocabulary" };
+  | { name: "vocabulary" }
+  | { name: "privacy" };
+
+const STATIC_ROUTES: Readonly<Record<string, Route>> = {
+  "#/vocabulary": { name: "vocabulary" },
+  "#/datenschutz": { name: "privacy" },
+};
 
 /**
  * Reads the hash route; hash routes keep the static build path-independent.
@@ -15,7 +21,7 @@ function parseRoute(hash: string): Route {
   if (chat?.[1] !== undefined) {
     return { name: "chat", id: chat[1] };
   }
-  return hash === "#/vocabulary" ? { name: "vocabulary" } : { name: "home" };
+  return STATIC_ROUTES[hash] ?? { name: "home" };
 }
 
 /**
@@ -40,9 +46,9 @@ function go(route: Route): void {
   location.hash =
     route.name === "chat"
       ? `#/chat/${route.id}`
-      : route.name === "vocabulary"
-        ? "#/vocabulary"
-        : "#/";
+      : (Object.keys(STATIC_ROUTES).find(
+          (hash) => STATIC_ROUTES[hash]?.name === route.name,
+        ) ?? "#/");
 }
 
 export { useRoute, go };

@@ -38,6 +38,30 @@ test("vocabulary screen starts empty", async ({ page }) => {
   await expect(page.getByText("Nothing here yet.")).toBeVisible();
 });
 
+test("the footer opens the privacy page without loading analytics locally", async ({
+  page,
+}) => {
+  const analytics: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("googletagmanager.com")) {
+      analytics.push(request.url());
+    }
+  });
+  await page.goto("./");
+  await page
+    .getByRole("contentinfo")
+    .getByRole("link", { name: "Datenschutz · Privacy" })
+    .click();
+  await expect(page).toHaveURL(/#\/datenschutz$/u);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Datenschutz · Privacy",
+  );
+  await expect(
+    page.getByRole("heading", { name: "Besuche zählen · Counting visits" }),
+  ).toBeVisible();
+  expect(analytics).toStrictEqual([]);
+});
+
 test("an unknown conversation explains itself", async ({ page }) => {
   await page.goto("./#/chat/missing");
   await expect(
