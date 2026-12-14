@@ -8,7 +8,8 @@ browser, and stores everything in IndexedDB. Start with the [README](README.md).
 
 Run `make ci` before every push and `make test-e2e` for UI changes. `make`
 lists every target. Fix failures rather than weakening a check; coverage
-floors only rise.
+floors only rise. Run `make ci`, `make test-e2e`, and `make lighthouse`
+sequentially: each rebuilds the shared `dist/` directory.
 
 ## Task guidance
 
@@ -23,8 +24,15 @@ Load the matching local skill before working in its area:
 | Dependency maintenance | [Update dependencies](.github/prompts/update-deps.md) |
 | Safe simplification | [Simplify codebase](.github/prompts/simplify-codebase.md) |
 
-Use Vite+ (`vp`) and the existing Make targets. Do not copy backend,
-container, or server-deployment commands into this static browser app.
+Caller and reusable workflow concurrency groups must differ, including when
+compared without case, so a call cannot cancel its own parent.
+
+Use Vite+ (`vp`) and the existing Make targets. Tooling commands live in
+`makefiles/`; run `make hooks-push` to check the pre-push stage explicitly.
+Fallow uses strict rules with committed baselines for existing findings;
+never add new findings to those baselines. CSS limits are measured against
+`src/index.css`, and Lighthouse audits the GitHub Pages base path. Do not
+copy backend, container, or server-deployment commands into this static browser app.
 Keep the vendored browser skill byte-for-byte upstream; project privacy and
 fixture rules live here and in the screenshot skill. Never reuse a signed-in
 personal browser profile for app tests or screenshots.
@@ -55,6 +63,7 @@ personal browser profile for app tests or screenshots.
   `import.meta.env.BASE_URL`), hash routes only.
 
 - `@mlc-ai/web-llm` is imported dynamically so the home screen stays small.
+  Cache inspection and cached-model warm-up wait for user interaction.
 
 - Every model download is pinned to a full commit hash in
   `src/lib/models.ts`; never load from `main`. Pass `webLlmConfig()` to

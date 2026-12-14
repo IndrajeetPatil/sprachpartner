@@ -1,0 +1,9 @@
+{
+  "kind": "dupes",
+  "clone_groups": [
+    "src/lib/asr.ts:97-102|src/lib/tts.ts:28-33",
+    "src/lib/asr.ts:75-82|src/lib/tts.ts:79-86"
+  ],
+  "clone_fingerprints": ["dup:fb3ea0ea:2", "dup:a7226c6f:2"],
+  "normalized_clone_fingerprints": ["dup:7b8e60d6:2", "dup:322204ae:2"]
+}

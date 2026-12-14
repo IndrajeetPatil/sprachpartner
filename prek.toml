@@ -149,6 +149,24 @@ entry = "make lint"
 files = "\\.([cm]?[jt]sx?|json|css|ya?ml|toml)$"
 pass_filenames = false
 
+# Re-measure the whole stylesheet when CSS or its policy changes.
+[[repos.hooks]]
+id = "css-quality"
+name = "CSS quality (Stylelint)"
+language = "system"
+entry = "make css-quality"
+files = "(\\.css|^stylelint\\.config\\.ts|^package\\.json)$"
+pass_filenames = false
+
+[[repos.hooks]]
+id = "typecheck"
+name = "TypeScript type checks"
+language = "system"
+entry = "make typecheck"
+pass_filenames = false
+always_run = true
+stages = ["pre-push"]
+
 [[repos.hooks]]
 id = "tests"
 name = "Unit tests (Vitest)"

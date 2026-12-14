@@ -38,5 +38,11 @@
     "forceConsistentCasingInFileNames": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "tests", "scripts"]
+  "include": [
+    "vite.config.ts",
+    "playwright.config.ts",
+    "stylelint.config.ts",
+    "tests",
+    "scripts"
+  ]
 }

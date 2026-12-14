@@ -6,6 +6,8 @@ locale = "en-gb"
 [files]
 extend-exclude = [
   "pnpm-lock.yaml",
+  # Vendored instructions stay byte-for-byte upstream.
+  ".agents/skills/agent-browser/",
   "coverage/",
   # Patches must match upstream files byte for byte.
   "patches/",
@@ -17,6 +19,11 @@ extend-exclude = [
   # German interface copy.
   "src/components/",
 ]
+
+[default.extend-identifiers]
+# GitHub event names and generated Fallow keys mandate these spellings.
+synchronize = "synchronize"
+normalized_clone_fingerprints = "normalized_clone_fingerprints"
 
 [default.extend-words]
 # CSS and DOM names mandate American English.

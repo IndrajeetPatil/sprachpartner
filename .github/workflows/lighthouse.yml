@@ -1,0 +1,17 @@
+name: Lighthouse
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lighthouse-pr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lighthouse:
+    uses: IndrajeetPatil/workflows/.github/workflows/lighthouse.yaml@1eed36835d5c28e0ebf29957e7cac7f8b6640c92 # v3.0.2

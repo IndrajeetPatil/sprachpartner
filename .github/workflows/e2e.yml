@@ -9,36 +9,10 @@ on:
 permissions:
   contents: read
 
-defaults:
-  run:
-    shell: bash
-
 concurrency:
-  group: e2e-${{ github.ref }}
+  group: e2e-pr-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   e2e:
-    name: E2E
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install Vite+
-        uses: voidzero-dev/setup-vp@3496cbd4e491436c9ab28d631857a07692cf5a74 # v1.23.0
-        with:
-          node-version-file: ".node-version"
-          cache: true
-          cache-toolchain: true
-          run-install: |
-            args: [--frozen-lockfile]
-
-      - name: Install Chromium
-        run: vp exec playwright install --with-deps chromium
-
-      - name: Playwright (vp run test:e2e)
-        run: vp run test:e2e
+    uses: IndrajeetPatil/workflows/.github/workflows/e2e.yaml@1eed36835d5c28e0ebf29957e7cac7f8b6640c92 # v3.0.2

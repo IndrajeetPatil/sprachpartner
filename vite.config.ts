@@ -11,6 +11,7 @@ const GENERATED = [
   "coverage/**",
   "dist/**",
   ".fallow/**",
+  ".lighthouseci/**",
   "playwright-report/**",
   "test-results/**",
 ];
@@ -32,6 +33,17 @@ export default defineConfig({
         cache: false,
       },
       "test:unit": { command: "vp test --run --coverage", cache: false },
+      fallow: {
+        command:
+          "fallow --fail-on-issues --baseline-mode identity --coverage coverage",
+        dependsOn: ["test:unit"],
+        cache: false,
+      },
+      lighthouse: {
+        command:
+          "PAGES_BASE=/sprachpartner/ vp build --logLevel warn && vp dlx --silent @lhci/cli@0.17.0 collect && vp dlx --silent @lhci/cli@0.17.0 assert",
+        cache: false,
+      },
       "test:e2e": { command: "playwright test", cache: false },
       build: { command: "vp build --logLevel warn", cache: false },
     },
@@ -75,7 +87,12 @@ export default defineConfig({
     objectWrap: "preserve",
     singleAttributePerLine: true,
     sortImports: {},
-    ignorePatterns: [...GENERATED, "**/*.md", "pnpm-lock.yaml"],
+    ignorePatterns: [
+      ...GENERATED,
+      "**/*.md",
+      "pnpm-lock.yaml",
+      "skills-lock.json",
+    ],
   },
   lint: {
     plugins: [
@@ -118,10 +135,15 @@ export default defineConfig({
         { property: "innerHTML" },
         { property: "outerHTML" },
         { property: "insertAdjacentHTML" },
+        { property: "createContextualFragment" },
+        { property: "setHTMLUnsafe" },
         { object: "document", property: "write" },
+        { object: "document", property: "writeln" },
       ],
       "no-eval": "error",
       "no-new-func": "error",
+      "typescript/no-implied-eval": "error",
+      "import/no-dynamic-require": ["error", { esmodule: true }],
       "typescript/no-floating-promises": "error",
       "typescript/no-misused-promises": "error",
       "react/rules-of-hooks": "error",

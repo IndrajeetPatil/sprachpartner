@@ -47,7 +47,7 @@ jobs:
       - name: Build
         env:
           PAGES_BASE: /${{ github.event.repository.name }}/
-        run: vp build --logLevel warn
+        run: make build-pages PAGES_BASE="$PAGES_BASE"
 
       - name: Upload site
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

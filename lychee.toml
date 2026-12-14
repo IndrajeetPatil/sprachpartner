@@ -1,0 +1,25 @@
+# Link checker configuration. Run: make link-check
+
+exclude_path = [
+  "node_modules",
+  "dist",
+  ".git",
+  "coverage",
+  ".fallow",
+  ".lighthouseci",
+  "playwright-report",
+  "test-results",
+  # Vendored instructions link to files in the upstream skill package.
+  ".agents/skills/agent-browser",
+  # Vite resolves root-relative asset links at build time.
+  "index.html",
+]
+
+exclude = [
+  # Local dev and preview servers.
+  "^http://localhost",
+  '^http://127\.0\.0\.1',
+]
+
+max_retries = 3
+accept = ["200..=299", "429"]

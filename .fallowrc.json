@@ -1,0 +1,37 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  "rules": {
+    "unused-files": "error",
+    "unused-exports": "error",
+    "unused-types": "error",
+    "unused-dependencies": "error",
+    "unused-dev-dependencies": "error",
+    "unused-optional-dependencies": "error",
+    "unused-enum-members": "error",
+    "unused-class-members": "error",
+    "unresolved-imports": "error",
+    "unlisted-dependencies": "error",
+    "duplicate-exports": "error",
+    "circular-dependencies": "error",
+    "type-only-dependencies": "error",
+    "test-only-dependencies": "error"
+  },
+  "duplicates": {
+    "mode": "strict",
+    "minTokens": 50,
+    "minLines": 4
+  },
+  "health": {
+    "maxCyclomatic": 5,
+    "maxCognitive": 5,
+    "maxCrap": 21
+  },
+  "entry": ["public/recorder-worklet.js", "src/lib/*Worker.ts"],
+  "supportEntry": ["scripts/checkModels.ts"],
+  "baselines": {
+    "health": ".fallow-health-baseline.json",
+    "dupes": ".fallow-dupes-baseline.json",
+    "deadCode": ".fallow-dead-code-baseline.json"
+  },
+  "minimumVersion": "3.57.0"
+}

@@ -1,0 +1,414 @@
+{
+  "kind": "health",
+  "finding_counts": {
+    "scripts/checkModels.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "complexity_moderate": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 2
+      }
+    },
+    "src/App.tsx": {
+      "complexity_moderate": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/components/ChatScreen.tsx": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/components/Composer.tsx": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/components/CorrectionDiff.tsx": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/components/DownloadConsent.tsx": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/components/HomeScreen.tsx": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/components/LearnerMessage.tsx": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/components/ModelStorage.tsx": {
+      "complexity_moderate": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/components/Tooltips.tsx": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/components/TutorMessage.tsx": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/components/VocabularyScreen.tsx": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/components/useChat.ts": {
+      "complexity_high": {
+        "count": 1
+      },
+      "complexity_moderate": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/components/useModels.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/components/useRecorder.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/lib/asr.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/lib/asrWorker.ts": {
+      "crap_moderate": {
+        "count": 2
+      }
+    },
+    "src/lib/diff.ts": {
+      "complexity_moderate": {
+        "count": 3
+      }
+    },
+    "src/lib/llm.ts": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/lib/prompts.ts": {
+      "complexity_moderate": {
+        "count": 2
+      }
+    },
+    "src/lib/recorder.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/lib/speech.ts": {
+      "complexity_moderate": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 2
+      }
+    },
+    "src/lib/tts.ts": {
+      "complexity_moderate": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/lib/warmUp.ts": {
+      "complexity_moderate": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    }
+  },
+  "identity_finding_counts": {
+    "scripts/checkModels.ts\u0000<arrow>": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "scripts/checkModels.ts\u0000auditHub": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "scripts/checkModels.ts\u0000getJson": {
+      "complexity_moderate": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/App.tsx\u0000App": {
+      "complexity_moderate": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/components/ChatScreen.tsx\u0000ChatScreen": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/components/Composer.tsx\u0000Composer": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/components/CorrectionDiff.tsx\u0000Change": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/components/DownloadConsent.tsx\u0000DownloadConsent": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/components/HomeScreen.tsx\u0000HomeScreen": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/components/LearnerMessage.tsx\u0000LearnerMessage": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/components/ModelStorage.tsx\u0000ModelStorage": {
+      "complexity_moderate": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/components/Tooltips.tsx\u0000leave": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/components/Tooltips.tsx\u0000show": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/components/TutorMessage.tsx\u0000TutorMessage": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/components/VocabularyScreen.tsx\u0000VocabularyScreen": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/components/useChat.ts\u0000check": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/components/useChat.ts\u0000reply": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/components/useChat.ts\u0000useChat": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/components/useModels.ts\u0000useModels": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/components/useRecorder.ts\u0000useRecorder": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/lib/asr.ts\u0000listener": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/lib/asrWorker.ts\u0000load": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/lib/asrWorker.ts\u0000transcribe": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/lib/diff.ts\u0000lcsTable": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/lib/diff.ts\u0000match": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/lib/diff.ts\u0000operations": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/lib/llm.ts\u0000logTiming": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/lib/prompts.ts\u0000correctionLine": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/lib/prompts.ts\u0000parseFeedback": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/lib/recorder.ts\u0000stop": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/lib/speech.ts\u0000germanVoice": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/lib/speech.ts\u0000speakNatural": {
+      "complexity_moderate": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/lib/tts.ts\u0000listener": {
+      "complexity_moderate": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/lib/warmUp.ts\u0000warmUp": {
+      "complexity_moderate": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    }
+  },
+  "runtime_coverage_findings": [],
+  "target_keys": [],
+  "file_lines_categories": true
+}
