@@ -3,6 +3,29 @@ import type { ReactElement } from "react";
 import { createPortal } from "react-dom";
 
 /**
+ * Whether the pointer is over a control with a hint, or over the hint.
+ * @param element - The element under the pointer.
+ * @param control - Its nearest control with a hint, if any.
+ * @returns True when the hint should show or stay.
+ */
+function isTipArea(element: Element, control: HTMLElement | null): boolean {
+  return control !== null || element.closest('[role="tooltip"]') !== null;
+}
+
+/**
+ * Whether the pointer left for another hinted control or the hint itself.
+ * @param event - The pointer-out event.
+ * @returns True when the hint should stay.
+ */
+function staysOnTip(event: Event): boolean {
+  const next = event instanceof PointerEvent ? event.relatedTarget : null;
+  return (
+    next instanceof Element &&
+    next.closest('[data-tip], [role="tooltip"]') !== null
+  );
+}
+
+/**
  * Shared hints for data-tip controls, measured within the viewport.
  * @returns The active tooltip, outside the page's clipping containers.
  */
@@ -21,21 +44,24 @@ function Tooltips(): ReactElement | null {
       hovered = null;
       setTarget(null);
     };
+    const focus = (control: HTMLElement | null) => {
+      focused = control;
+      cancelHide();
+      setTarget(focused ?? hovered);
+    };
+    const hover = (control: HTMLElement | null) => {
+      cancelHide();
+      hovered = control ?? hovered;
+      setTarget(hovered ?? focused);
+    };
     const show = (event: Event) => {
       const element = event.target;
       if (!(element instanceof Element)) return;
       const control = element.closest<HTMLElement>("[data-tip]");
       if (event.type === "focusin") {
-        focused = control;
-        cancelHide();
-        setTarget(focused ?? hovered);
-      } else if (
-        control !== null ||
-        element.closest('[role="tooltip"]') !== null
-      ) {
-        cancelHide();
-        hovered = control ?? hovered;
-        setTarget(hovered ?? focused);
+        focus(control);
+      } else if (isTipArea(element, control)) {
+        hover(control);
       }
     };
     const leave = (event: Event) => {
@@ -44,12 +70,7 @@ function Tooltips(): ReactElement | null {
         setTarget(hovered);
         return;
       }
-      const next = event instanceof PointerEvent ? event.relatedTarget : null;
-      if (
-        next instanceof Element &&
-        next.closest('[data-tip], [role="tooltip"]') !== null
-      )
-        return;
+      if (staysOnTip(event)) return;
       cancelHide();
       // Allow the pointer to cross the small gap into the tooltip.
       timer = setTimeout(() => {
