@@ -26,7 +26,10 @@ Load the matching local skill before working in its area:
 | Safe simplification | [Simplify codebase](.github/prompts/simplify-codebase.md) |
 
 Caller and reusable workflow concurrency groups must differ, including when
-compared without case, so a call cannot cancel its own parent.
+compared without case, so a call cannot cancel its own parent. Keep
+`.github/workflows/actions.lock` in sync with `.github/workflows/`: after any
+`uses:` change, run `make actions-lock` (never edit `actions.lock` by hand),
+and use `make actions-lock-verify` to verify it without modifying files.
 
 Use Vite+ (`vp`) and the existing Make targets. Tooling commands live in
 `makefiles/`; run `make hooks-push` to check the pre-push stage explicitly.
