@@ -6,7 +6,8 @@ browser, and stores everything in IndexedDB. Start with the [README](README.md).
 
 ## Commands
 
-Run `make ci` before every push and `make test-e2e` for UI changes. `make`
+Run `make ci` before every push, `make test-e2e` for UI changes, and
+`make link-check` when Markdown links change. `make`
 lists every target. Fix failures rather than weakening a check; coverage
 floors only rise. Run `make ci`, `make test-e2e`, and `make lighthouse`
 sequentially: each rebuilds the shared `dist/` directory.

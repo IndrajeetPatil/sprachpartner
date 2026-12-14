@@ -19,6 +19,8 @@ exclude = [
   # Local dev and preview servers.
   "^http://localhost",
   '^http://127\.0\.0\.1',
+  # The app's hash routes are views, not page anchors.
+  '^https://www\.indrapatil\.com/sprachpartner/#/',
 ]
 
 max_retries = 3
