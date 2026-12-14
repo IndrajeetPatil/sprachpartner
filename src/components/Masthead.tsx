@@ -5,7 +5,7 @@ import { ThemeToggle } from "./ThemeToggle.tsx";
 import type { Route } from "./useRoute.ts";
 
 /**
- * App title, navigation and theme toggle.
+ * App title, navigation, and theme toggle.
  * @param props - Current route.
  * @returns The header.
  */

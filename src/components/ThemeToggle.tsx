@@ -13,7 +13,7 @@ function ThemeToggle(): ReactElement {
   return (
     <button
       type="button"
-      className="btn btn-quiet btn-icon nav-action aria-pressed:text-accent"
+      className="btn btn-quiet btn-icon aria-pressed:text-accent"
       aria-pressed={dark}
       aria-label="Dark mode"
       data-tip="Toggle light / dark mode"
