@@ -1,10 +1,111 @@
 import type { ReactElement } from "react";
 
 import { diffWords, hasChanges } from "../lib/diff.ts";
-import type { Message } from "../lib/schemas.ts";
+import type { Feedback, Message } from "../lib/schemas.ts";
 import { CorrectionDiff } from "./CorrectionDiff.tsx";
 import { CorrectionList } from "./CorrectionList.tsx";
 import { Icon } from "./Icon.tsx";
+
+/**
+ * Whether the check found anything to correct.
+ * @param text - What the learner said.
+ * @param feedback - The check's result.
+ * @returns True when a word changed or a correction was listed.
+ */
+function feedbackChanged(text: string, feedback: Feedback): boolean {
+  return (
+    feedback.corrections.length > 0 ||
+    hasChanges(diffWords(text, feedback.corrected))
+  );
+}
+
+/**
+ * Whether the message was checked and found correct.
+ * @param message - The learner's message.
+ * @returns True when checked with nothing to correct.
+ */
+function isCorrect(message: Message): boolean {
+  return (
+    message.feedback !== undefined &&
+    !feedbackChanged(message.text, message.feedback)
+  );
+}
+
+/**
+ * Whether the message was spoken or typed.
+ * @param props - The message source.
+ * @returns The label.
+ */
+function SourceLabel(
+  props: Readonly<{ source: Message["source"] }>,
+): ReactElement {
+  if (props.source !== "voice") {
+    return <>Du · You</>;
+  }
+  return (
+    <>
+      <Icon
+        name="mic"
+        size="sm"
+      />
+      Gehört · Heard
+    </>
+  );
+}
+
+/**
+ * Correct, unchecked, or being checked.
+ * @param props - The message and whether it is being checked now.
+ * @returns The status badges.
+ */
+function MessageStatus(
+  props: Readonly<{ message: Message; checking: boolean }>,
+): ReactElement {
+  return (
+    <>
+      {isCorrect(props.message) ? (
+        <span className="chip chip-accent ml-auto">
+          <Icon
+            name="check"
+            size="sm"
+          />
+          Richtig
+        </span>
+      ) : null}
+      {props.message.unchecked === true ? (
+        <span className="ml-auto">
+          Nicht geprüft · Could not check this sentence
+        </span>
+      ) : null}
+      {props.checking ? (
+        <span className="ml-auto">Wird geprüft… · Checking…</span>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The sentence, marked up with corrections once checked.
+ * @param props - The message.
+ * @returns The sentence and its corrections.
+ */
+function MessageBody(props: Readonly<{ message: Message }>): ReactElement {
+  const { text, feedback } = props.message;
+  if (feedback === undefined) {
+    return <p className="text-lg leading-relaxed">{text}</p>;
+  }
+  return (
+    <>
+      <CorrectionDiff
+        text={text}
+        feedback={feedback}
+      />
+      {feedback.corrections.length > 0 ? (
+        <CorrectionList corrections={feedback.corrections} />
+      ) : null}
+    </>
+  );
+}
 
 /**
  * What the learner said, with corrections once checked.
@@ -14,55 +115,16 @@ import { Icon } from "./Icon.tsx";
 function LearnerMessage(
   props: Readonly<{ message: Message; checking: boolean }>,
 ): ReactElement {
-  const { message, checking } = props;
-  const feedback = message.feedback;
-  const changed =
-    feedback !== undefined &&
-    (feedback.corrections.length > 0 ||
-      hasChanges(diffWords(message.text, feedback.corrected)));
   return (
     <li className="ml-auto w-full max-w-[85%] rounded-lg border border-line bg-bg-alt px-4 py-3">
       <p className="mb-1 flex items-center gap-2 text-[13px] text-muted">
-        {message.source === "voice" ? (
-          <>
-            <Icon
-              name="mic"
-              size="sm"
-            />
-            Gehört · Heard
-          </>
-        ) : (
-          "Du · You"
-        )}
-        {feedback !== undefined && !changed ? (
-          <span className="chip chip-accent ml-auto">
-            <Icon
-              name="check"
-              size="sm"
-            />
-            Richtig
-          </span>
-        ) : null}
-        {message.unchecked === true ? (
-          <span className="ml-auto">
-            Nicht geprüft · Could not check this sentence
-          </span>
-        ) : null}
-        {checking ? (
-          <span className="ml-auto">Wird geprüft… · Checking…</span>
-        ) : null}
-      </p>
-      {feedback === undefined ? (
-        <p className="text-lg leading-relaxed">{message.text}</p>
-      ) : (
-        <CorrectionDiff
-          text={message.text}
-          feedback={feedback}
+        <SourceLabel source={props.message.source} />
+        <MessageStatus
+          message={props.message}
+          checking={props.checking}
         />
-      )}
-      {feedback !== undefined && feedback.corrections.length > 0 ? (
-        <CorrectionList corrections={feedback.corrections} />
-      ) : null}
+      </p>
+      <MessageBody message={props.message} />
     </li>
   );
 }

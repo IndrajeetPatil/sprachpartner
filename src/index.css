@@ -311,12 +311,8 @@
   }
   .disclosure-label {
     min-height: 44px;
-    align-content: center;
     color: var(--color-muted);
     cursor: pointer;
-  }
-  .disclosure-label::marker {
-    font-size: 11px;
   }
   .disclosure-label:hover {
     color: var(--color-ink);

@@ -45,6 +45,37 @@ interface Usage {
   extra?: { prefill_tokens_per_s?: number; decode_tokens_per_s?: number };
 }
 
+/** Stands in for usage that WebLLM did not report. */
+const NO_USAGE: Partial<Usage> = {};
+
+/**
+ * A token count for the timing log.
+ * @param value - Tokens, if reported.
+ * @returns The count, or "?".
+ */
+function count(value: number | undefined): string {
+  return value === undefined ? "?" : value.toString();
+}
+
+/**
+ * Token counts and speeds for the timing log.
+ * @param usage - What WebLLM reported, if anything.
+ * @returns The usage text.
+ */
+function usageText(usage: Usage | undefined): string {
+  const {
+    prompt_tokens: prompt,
+    completion_tokens: output,
+    extra,
+  } = usage ?? NO_USAGE;
+  const { prefill_tokens_per_s: prefill, decode_tokens_per_s: decode } =
+    extra ?? {};
+  return (
+    `prompt ${count(prompt)} tokens at ${rate(prefill)}/s, ` +
+    `output ${count(output)} tokens at ${rate(decode)}/s`
+  );
+}
+
 /**
  * Logs where a model call spent its time, for diagnosing slow turns in the
  * browser console.
@@ -61,8 +92,7 @@ function logTiming(
 ): void {
   console.info(
     `[tutor] ${label}: queued ${seconds(startedAt - queuedAt)}, ran ${seconds(performance.now() - startedAt)}; ` +
-      `prompt ${usage?.prompt_tokens ?? "?"} tokens at ${rate(usage?.extra?.prefill_tokens_per_s)}/s, ` +
-      `output ${usage?.completion_tokens ?? "?"} tokens at ${rate(usage?.extra?.decode_tokens_per_s)}/s`,
+      usageText(usage),
   );
 }
 

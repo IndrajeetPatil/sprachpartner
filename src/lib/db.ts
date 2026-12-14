@@ -173,21 +173,6 @@ async function saveSettings(settings: Settings): Promise<void> {
   await done((await store(SETTINGS, "readwrite")).put(settings, SETTINGS_KEY));
 }
 
-/** Deletes every conversation, vocabulary entry, and setting. */
-async function clearAll(): Promise<void> {
-  const db = await open();
-  const tx = db.transaction([CONVERSATIONS, VOCABULARY, SETTINGS], "readwrite");
-  tx.objectStore(CONVERSATIONS).clear();
-  tx.objectStore(VOCABULARY).clear();
-  tx.objectStore(SETTINGS).clear();
-  await new Promise<void>((resolve, reject) => {
-    tx.addEventListener("complete", () => resolve());
-    tx.addEventListener("error", () =>
-      reject(tx.error ?? new Error("clear failed")),
-    );
-  });
-}
-
 export {
   DEFAULT_SETTINGS,
   listConversations,
@@ -199,5 +184,4 @@ export {
   deleteVocabulary,
   loadSettings,
   saveSettings,
-  clearAll,
 };

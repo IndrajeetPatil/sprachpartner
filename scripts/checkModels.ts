@@ -48,20 +48,47 @@ interface TreeEntry {
 }
 
 /**
+ * Whether a value is a plain object.
+ * @param value - Anything.
+ * @returns True for non-null objects.
+ */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+/**
+ * One scanner's status string.
+ * @param result - The scanner's entry.
+ * @returns The status, or undefined when missing.
+ */
+function scannerStatus(result: unknown): string | undefined {
+  const status = isRecord(result) ? result["status"] : undefined;
+  return typeof status === "string" ? status : undefined;
+}
+
+/**
  * Each scanner's verdict on one file.
  * @param entry - Tree entry with security status expanded.
  * @returns Scanner name and status pairs; empty when never scanned.
  */
 function verdicts(entry: TreeEntry): [string, string][] {
   return Object.entries(entry.securityFileStatus ?? {}).flatMap(
-    ([scanner, result]) => {
-      const status =
-        typeof result === "object" && result !== null && "status" in result
-          ? result.status
-          : undefined;
-      return typeof status === "string" ? [[scanner, status]] : [];
+    ([scanner, result]): [string, string][] => {
+      const status = scannerStatus(result);
+      return status === undefined ? [] : [[scanner, status]];
     },
   );
+}
+
+/**
+ * The next page from a `Link: <…>; rel="next"` header.
+ * @param response - A Hub response.
+ * @returns The next page URL, if any.
+ */
+function nextPage(response: Response): string | undefined {
+  return /<([^>]+)>;\s*rel="next"/u.exec(
+    response.headers.get("link") ?? "",
+  )?.[1];
 }
 
 /**
@@ -78,15 +105,102 @@ async function getJson<T>(url: string): Promise<T> {
   }
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   const body = (await response.json()) as T;
-  const next = /<([^>]+)>;\s*rel="next"/u.exec(
-    response.headers.get("link") ?? "",
-  )?.[1];
+  const next = nextPage(response);
   if (next !== undefined && Array.isArray(body)) {
     const rest = await getJson<T>(next);
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     return [...body, ...(rest as unknown[])] as T;
   }
   return body;
+}
+
+/**
+ * Whether the repository can no longer be downloaded anonymously.
+ * @param head - The repository's current info.
+ * @returns True when private or disabled.
+ */
+function isUnavailable(head: ModelInfo): boolean {
+  return head.private === true || head.disabled === true;
+}
+
+/**
+ * Whether the repository requires accepting terms before download.
+ * @param head - The repository's current info.
+ * @returns True when gated.
+ */
+function isGated(head: ModelInfo): boolean {
+  return head.gated !== undefined && head.gated !== false;
+}
+
+/**
+ * Problems with the repository and its pinned commit.
+ * @param target - The pin.
+ * @param pinned - Info at the pinned commit.
+ * @param head - Current info.
+ * @returns Problems found.
+ */
+function repoProblems(
+  target: Target,
+  pinned: ModelInfo,
+  head: ModelInfo,
+): string[] {
+  return [
+    pinned.sha === target.revision
+      ? null
+      : `commit ${target.revision} not found`,
+    isUnavailable(head) ? "repository is private or disabled" : null,
+    isGated(head) ? `repository is gated (${String(head.gated)})` : null,
+  ].filter((problem) => problem !== null);
+}
+
+/**
+ * Scanner findings on one file.
+ * @param file - Tree entry with security status expanded.
+ * @returns One problem per scanner that flagged the file.
+ */
+function fileProblems(file: TreeEntry): string[] {
+  return verdicts(file)
+    .filter(([, status]) => status !== CLEAN && !INCOMPLETE.has(status))
+    .map(([scanner, status]) => `${file.path}: ${scanner} reports "${status}"`);
+}
+
+/**
+ * Whether any scanner has cleared the file.
+ * @param file - Tree entry with security status expanded.
+ * @returns True when at least one scan is clean.
+ */
+function hasCleanScan(file: TreeEntry): boolean {
+  return verdicts(file).some(([, status]) => status === CLEAN);
+}
+
+/**
+ * The pin as `repo@commit (folder)`.
+ * @param target - The pin.
+ * @returns The label.
+ */
+function pinLabel(target: Target): string {
+  const { path = "" } = target;
+  const folder = path === "" ? "" : ` (${path})`;
+  return `${target.repo}@${target.revision.slice(0, 7)}${folder}`;
+}
+
+/**
+ * The licence the model card declares.
+ * @param pinned - Info at the pinned commit.
+ * @returns The licence, or "none declared".
+ */
+function licenceOf(pinned: ModelInfo): string {
+  return pinned.cardData?.license ?? "none declared";
+}
+
+/**
+ * Licence and popularity of the repository.
+ * @param pinned - Info at the pinned commit.
+ * @param head - Current info.
+ * @returns The summary tail.
+ */
+function standing(pinned: ModelInfo, head: ModelInfo): string {
+  return `licence ${licenceOf(pinned)}; ${head.downloads ?? 0} downloads last month, ${head.likes ?? 0} likes`;
 }
 
 /**
@@ -97,47 +211,26 @@ async function getJson<T>(url: string): Promise<T> {
 async function auditHub(
   target: Target,
 ): Promise<{ summary: string; problems: string[] }> {
-  const { repo, revision, path = "" } = target;
-  const problems: string[] = [];
+  const { repo, revision } = target;
   const [pinned, head, tree] = await Promise.all([
     getJson<ModelInfo>(`${HUB}/${repo}/revision/${revision}`),
     getJson<ModelInfo>(`${HUB}/${repo}`),
     getJson<TreeEntry[]>(
-      `${HUB}/${repo}/tree/${revision}/${path}?recursive=true&expand=true`,
+      `${HUB}/${repo}/tree/${revision}/${target.path ?? ""}?recursive=true&expand=true`,
     ),
   ]);
-  if (pinned.sha !== revision) {
-    problems.push(`commit ${revision} not found`);
-  }
-  if (head.private === true || head.disabled === true) {
-    problems.push("repository is private or disabled");
-  }
-  if (head.gated !== undefined && head.gated !== false) {
-    problems.push(`repository is gated (${String(head.gated)})`);
-  }
-
   const files = tree.filter((entry) => entry.type === "file");
-  let partial = 0;
-  for (const file of files) {
-    const results = verdicts(file);
-    const findings = results.filter(
-      ([, status]) => status !== CLEAN && !INCOMPLETE.has(status),
-    );
-    for (const [scanner, status] of findings) {
-      problems.push(`${file.path}: ${scanner} reports "${status}"`);
-    }
-    if (!results.some(([, status]) => status === CLEAN)) {
-      partial += 1;
-    }
-  }
-
-  const licence = pinned.cardData?.license ?? "none declared";
+  const partial = files.filter((file) => !hasCleanScan(file)).length;
   const newer = head.sha === revision ? "" : `; newer commit ${head.sha}`;
-  const summary =
-    `${repo}@${revision.slice(0, 7)}${path ? ` (${path})` : ""}: ` +
-    `${files.length} files, ${partial} with no clean scan yet; licence ${licence}; ` +
-    `${head.downloads ?? 0} downloads last month, ${head.likes ?? 0} likes${newer}`;
-  return { summary, problems };
+  return {
+    summary:
+      `${pinLabel(target)}: ${files.length} files, ${partial} with no clean scan yet; ` +
+      `${standing(pinned, head)}${newer}`,
+    problems: [
+      ...repoProblems(target, pinned, head),
+      ...files.flatMap(fileProblems),
+    ],
+  };
 }
 
 /**

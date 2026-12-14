@@ -50,8 +50,7 @@ Whisper recognition, Piper speech, and only `localService` fallback voices.
 ## Quality policies
 
 Keep Stylelint limits tied to measured `src/index.css` values. Fallow uses the
-shared strict policy with committed baselines for existing findings; fix new
-findings, and prune resolved entries rather than growing those baselines.
+shared strict policy with no baselines; fix every finding it reports.
 Keep the Lighthouse task, `.lighthouserc.json`, and Pages base path aligned.
 
 ## Browser skill

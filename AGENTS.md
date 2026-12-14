@@ -30,8 +30,8 @@ compared without case, so a call cannot cancel its own parent.
 
 Use Vite+ (`vp`) and the existing Make targets. Tooling commands live in
 `makefiles/`; run `make hooks-push` to check the pre-push stage explicitly.
-Fallow uses strict rules with committed baselines for existing findings;
-never add new findings to those baselines. CSS limits are measured against
+Fallow uses strict rules with no baselines: fix every finding instead of
+suppressing it, splitting large functions and hooks into small ones. CSS limits are measured against
 `src/index.css`, and Lighthouse audits the GitHub Pages base path. Do not
 copy backend, container, or server-deployment commands into this static browser app.
 Keep the vendored browser skill byte-for-byte upstream; project privacy and

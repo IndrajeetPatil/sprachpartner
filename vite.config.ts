@@ -34,8 +34,7 @@ export default defineConfig({
       },
       "test:unit": { command: "vp test --run --coverage", cache: false },
       fallow: {
-        command:
-          "fallow --fail-on-issues --baseline-mode identity --coverage coverage",
+        command: "fallow --fail-on-issues --coverage coverage",
         dependsOn: ["test:unit"],
         cache: false,
       },

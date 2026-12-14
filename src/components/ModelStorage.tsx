@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ReactElement } from "react";
 
 import { formatSize } from "../lib/models.ts";
+import { DisclosureSummary } from "./DisclosureSummary.tsx";
 import { Icon } from "./Icon.tsx";
 import { useCachedModels } from "./useCachedModels.ts";
 import type { CachedModel } from "./useCachedModels.ts";
@@ -66,54 +67,84 @@ function ModelRow(
   );
 }
 
+type CachedModels = ReturnType<typeof useCachedModels>;
+
+/**
+ * What the browser promises about keeping the files.
+ * @param persisted - Whether the browser granted persistent storage.
+ * @returns The sentence.
+ */
+function keepingNote(persisted: boolean): string {
+  return persisted
+    ? "The browser has agreed to keep them until you delete them here or clear the site's data."
+    : "The browser may remove them if the disk runs low; they would then be downloaded again, after asking.";
+}
+
+/**
+ * The stored models, or why there are none to list.
+ * @param props - Cached models, persistence, the delete handler, and the total.
+ * @returns The disclosure's contents.
+ */
+function StorageContents(
+  props: Readonly<{ cached: CachedModels; total: number }>,
+): ReactElement {
+  const { models, persisted, remove } = props.cached;
+  if (models === null) {
+    return <p className="mt-3 text-muted">Checking the browser's storage…</p>;
+  }
+  if (models.length === 0) {
+    return (
+      <p className="mt-3 text-muted">
+        None. The first conversation asks before downloading anything.
+      </p>
+    );
+  }
+  return (
+    <>
+      <p className="mt-2 max-w-2xl text-sm text-muted">
+        {formatSize(props.total)} stored in this browser for this site only.{" "}
+        {keepingNote(persisted)} Deleting a model affects only this browser.
+      </p>
+      <ul className="mt-3">
+        {models.map((model) => (
+          <ModelRow
+            key={model.id}
+            model={model}
+            onDelete={remove}
+          />
+        ))}
+      </ul>
+    </>
+  );
+}
+
 /**
  * The models stored in this browser, so the learner decides when they go.
  * @returns The storage section.
  */
 function ModelStorage(): ReactElement {
   const [open, setOpen] = useState(false);
-  const { models, persisted, remove } = useCachedModels(open);
+  const cached = useCachedModels(open);
+  const { models } = cached;
   const total = (models ?? []).reduce((sum, model) => sum + model.megabytes, 0);
   return (
     <details
-      className="settings-disclosure mt-8"
+      className="group settings-disclosure mt-8"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary className="disclosure-label">
+      <DisclosureSummary>
         <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
           <Icon name="download" />
           Downloaded models
-          {models !== null && (
+          {models === null ? null : (
             <span className="folio-mark">{formatSize(total)}</span>
           )}
         </span>
-      </summary>
-      {models === null ? (
-        <p className="mt-3 text-muted">Checking the browser's storage…</p>
-      ) : models.length === 0 ? (
-        <p className="mt-3 text-muted">
-          None. The first conversation asks before downloading anything.
-        </p>
-      ) : (
-        <>
-          <p className="mt-2 max-w-2xl text-sm text-muted">
-            {formatSize(total)} stored in this browser for this site only.{" "}
-            {persisted
-              ? "The browser has agreed to keep them until you delete them here or clear the site's data."
-              : "The browser may remove them if the disk runs low; they would then be downloaded again, after asking."}{" "}
-            Deleting a model affects only this browser.
-          </p>
-          <ul className="mt-3">
-            {models.map((model) => (
-              <ModelRow
-                key={model.id}
-                model={model}
-                onDelete={remove}
-              />
-            ))}
-          </ul>
-        </>
-      )}
+      </DisclosureSummary>
+      <StorageContents
+        cached={cached}
+        total={total}
+      />
     </details>
   );
 }

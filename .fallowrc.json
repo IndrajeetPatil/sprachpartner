@@ -27,11 +27,5 @@
     "maxCrap": 21
   },
   "entry": ["public/recorder-worklet.js", "src/lib/*Worker.ts"],
-  "supportEntry": ["scripts/checkModels.ts"],
-  "baselines": {
-    "health": ".fallow-health-baseline.json",
-    "dupes": ".fallow-dupes-baseline.json",
-    "deadCode": ".fallow-dead-code-baseline.json"
-  },
-  "minimumVersion": "3.57.0"
+  "supportEntry": ["scripts/checkModels.ts"]
 }

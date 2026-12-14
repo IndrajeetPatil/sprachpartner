@@ -38,11 +38,31 @@ function onProgress(info: ProgressInfo): void {
   if (info.status === "progress_total") {
     post({
       type: "progress",
-      progress: info.progress / 100,
       loaded: info.loaded,
       total: info.total,
     });
   }
+}
+
+/**
+ * Where the model runs and at what precision: WebGPU when available, else
+ * quantised on WebAssembly.
+ * @param encoder - Encoder precision on WebGPU.
+ * @returns Pipeline device and dtype options.
+ */
+function placement(encoder: "fp32" | "fp16") {
+  return "gpu" in navigator
+    ? {
+        device: "webgpu" as const,
+        dtype: { encoder_model: encoder, decoder_model_merged: "q4" as const },
+      }
+    : {
+        device: "wasm" as const,
+        dtype: {
+          encoder_model: "q8" as const,
+          decoder_model_merged: "q8" as const,
+        },
+      };
 }
 
 /**
@@ -62,17 +82,25 @@ async function load(
   }
   await recogniser?.dispose();
   recogniser = null;
-  const gpu = "gpu" in navigator;
   recogniser = await pipeline("automatic-speech-recognition", model, {
     revision,
-    device: gpu ? "webgpu" : "wasm",
-    dtype: gpu
-      ? { encoder_model: encoder, decoder_model_merged: "q4" }
-      : { encoder_model: "q8", decoder_model_merged: "q8" },
+    ...placement(encoder),
     progress_callback: onProgress,
   });
   loadedModel = model;
   post({ type: "ready" });
+}
+
+/**
+ * The text of a pipeline result, which may come wrapped in an array.
+ * @param output - Pipeline output.
+ * @returns The transcript, empty when there is none.
+ */
+function transcriptOf(
+  output: { text: string } | readonly { text: string }[],
+): string {
+  const result = Array.isArray(output) ? output[0] : output;
+  return result?.text ?? "";
 }
 
 /**
@@ -89,8 +117,7 @@ async function transcribe(id: number, audio: Float32Array): Promise<void> {
     task: "transcribe",
     chunk_length_s: 30,
   });
-  const result = Array.isArray(output) ? output[0] : output;
-  post({ type: "result", id, text: result?.text ?? "" });
+  post({ type: "result", id, text: transcriptOf(output) });
 }
 
 globalThis.addEventListener("message", (event: MessageEvent<AsrRequest>) => {

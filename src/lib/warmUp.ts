@@ -13,6 +13,15 @@ import { modelBuild, webGpuProblem } from "./webgpu.ts";
 const quiet = () => {};
 
 /**
+ * Whether the natural voice is chosen and already downloaded.
+ * @param settings - The learner's model choices.
+ * @returns True when the voice should load.
+ */
+async function voiceWanted(settings: Settings): Promise<boolean> {
+  return settings.voice === "natural" && voiceCached(VOICE_OPTION.id);
+}
+
+/**
  * Loads every model in the settings that is already cached.
  * @param settings - The learner's model choices.
  */
@@ -21,17 +30,19 @@ async function warmUp(settings: Settings): Promise<void> {
     return;
   }
   const build = await modelBuild(settings.llmModel);
-  const [llm, asr, voice] = await Promise.all([
-    llmCached(build),
-    asrCached(settings.asrModel),
-    settings.voice === "natural" ? voiceCached(VOICE_OPTION.id) : false,
-  ]);
+  const loads: readonly [Promise<boolean>, () => Promise<void>][] = [
+    [llmCached(build), async () => loadLlm(build, quiet)],
+    [
+      asrCached(settings.asrModel),
+      async () => loadAsr(settings.asrModel, quiet),
+    ],
+    [voiceWanted(settings), async () => loadVoice(quiet)],
+  ];
+  const cached = await Promise.all(loads.map(async ([isCached]) => isCached));
   // Speech and voice run on other workers, so they load alongside the model.
-  await Promise.all([
-    llm ? loadLlm(build, quiet) : null,
-    asr ? loadAsr(settings.asrModel, quiet) : null,
-    voice ? loadVoice(quiet) : null,
-  ]);
+  await Promise.all(
+    loads.filter((_, index) => cached[index]).map(async ([, load]) => load()),
+  );
 }
 
 export { warmUp };

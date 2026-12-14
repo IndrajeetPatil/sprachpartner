@@ -43,45 +43,70 @@ const SCREENS: Readonly<
 };
 
 /**
- * The app shell: masthead, the current screen, and the footer.
- * @returns The app.
+ * The saved settings, null until they load, with a saving setter.
+ * @returns The settings and their setter.
  */
-function App(): ReactElement {
-  const route = useRoute();
+function useSettings() {
   const [settings, setSettings] = useState<Settings | null>(null);
-
   useEffect(() => {
     loadSettings()
       .then(setSettings)
       .catch(() => setSettings(DEFAULT_SETTINGS));
   }, []);
-
   const update = (next: Settings) => {
     setSettings(next);
     void saveSettings(next);
   };
+  return { settings, update };
+}
+
+/**
+ * A key that changes with every screen, conversations included.
+ * @param route - The route.
+ * @returns The key.
+ */
+function screenKey(route: Route): string {
+  return route.name === "chat" ? `chat:${route.id}` : route.name;
+}
+
+/**
+ * The footer, with the privacy link.
+ * @param props - The current route.
+ * @returns The footer.
+ */
+function Footer(props: { route: Route }): ReactElement {
+  return (
+    <footer className="mx-auto max-w-4xl px-5 pb-10 text-sm text-muted md:px-8">
+      <a
+        className="link"
+        href="#/datenschutz"
+        aria-current={props.route.name === "privacy" ? "page" : undefined}
+      >
+        Datenschutz · Privacy
+      </a>
+    </footer>
+  );
+}
+
+/**
+ * The app shell: masthead, the current screen, and the footer.
+ * @returns The app.
+ */
+function App(): ReactElement {
+  const route = useRoute();
+  const { settings, update } = useSettings();
 
   return (
     <>
       <Masthead route={route} />
-      <Tooltips
-        key={`${route.name}:${route.name === "chat" ? route.id : ""}`}
-      />
+      <Tooltips key={screenKey(route)} />
       {/* The footer renders with the screen, so it never jumps down. */}
       {settings === null ? null : (
         <>
           <main className="mx-auto max-w-4xl px-5 md:px-8">
             {SCREENS[route.name]({ route, settings, onSettings: update })}
           </main>
-          <footer className="mx-auto max-w-4xl px-5 pb-10 text-sm text-muted md:px-8">
-            <a
-              className="link"
-              href="#/datenschutz"
-              aria-current={route.name === "privacy" ? "page" : undefined}
-            >
-              Datenschutz · Privacy
-            </a>
-          </footer>
+          <Footer route={route} />
         </>
       )}
     </>

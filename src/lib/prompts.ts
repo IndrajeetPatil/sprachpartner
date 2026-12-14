@@ -133,6 +133,32 @@ function plain(text: string): string {
 }
 
 /**
+ * A trimmed field of a split line, empty when missing.
+ * @param parts - The split line.
+ * @param index - Field position.
+ * @returns The field.
+ */
+function field(parts: readonly string[], index: number): string {
+  return parts[index]?.trim() ?? "";
+}
+
+/**
+ * Whether a correction changes something the learner actually said.
+ * @param wrong - The words to replace.
+ * @param fixed - Their replacement.
+ * @param original - The learner's sentence.
+ * @returns True when the correction is worth showing.
+ */
+function isUsable(wrong: string, fixed: string, original: string): boolean {
+  return (
+    wrong !== "" &&
+    fixed !== "" &&
+    wrong !== fixed &&
+    ` ${plain(original)} `.includes(` ${plain(wrong)} `)
+  );
+}
+
+/**
  * One "wrong -> right | type | reason" line.
  * @param line - A line of model output.
  * @param original - The learner's sentence.
@@ -140,25 +166,41 @@ function plain(text: string): string {
  *   names words the learner never used.
  */
 function correctionLine(line: string, original: string): Correction | null {
-  const [wrongPart = "", rest = ""] = line.split("->", 2);
-  const [right = "", rawType = "", ...reason] = rest.split("|");
-  const type = correctionTypeSchema.safeParse(rawType.trim().toLowerCase());
-  const wrong = wrongPart.trim();
-  const fixed = right.trim();
-  const usable =
-    type.success &&
-    wrong !== "" &&
-    fixed !== "" &&
-    wrong !== fixed &&
-    ` ${plain(original)} `.includes(` ${plain(wrong)} `);
-  return usable
-    ? {
-        wrong,
-        right: fixed,
-        type: type.data,
-        explanation: reason.join("|").trim(),
-      }
-    : null;
+  const sides = line.split("->");
+  const wrong = field(sides, 0);
+  const parts = field(sides, 1).split("|");
+  const fixed = field(parts, 0);
+  const type = correctionTypeSchema.safeParse(field(parts, 1).toLowerCase());
+  if (!type.success || !isUsable(wrong, fixed, original)) {
+    return null;
+  }
+  return {
+    wrong,
+    right: fixed,
+    type: type.data,
+    explanation: parts.slice(2).join("|").trim(),
+  };
+}
+
+/**
+ * Feedback for a corrected first line and the correction lines after it.
+ * @param corrected - The model's corrected sentence.
+ * @param original - The learner's sentence.
+ * @param lines - Every non-empty line of the reply.
+ * @returns The feedback; unchanged when nothing really changed.
+ */
+function feedbackFor(
+  corrected: string,
+  original: string,
+  lines: readonly string[],
+): Feedback {
+  const corrections = lines
+    .filter((line) => line.includes("->"))
+    .map((line) => correctionLine(line, original))
+    .filter((correction) => correction !== null);
+  return plain(corrected) === plain(original) && corrections.length === 0
+    ? { corrected: original, corrections: [] }
+    : { corrected, corrections };
 }
 
 /**
@@ -183,17 +225,7 @@ function parseFeedback(raw: string, original: string): Feedback | null {
   if (/^ok\b/iu.test(first)) {
     return { corrected: original, corrections: [] };
   }
-  const corrected = first.includes("->") ? "" : first;
-  const corrections = lines
-    .filter((line) => line.includes("->"))
-    .map((line) => correctionLine(line, original))
-    .filter((correction) => correction !== null);
-  if (corrected === "") {
-    return null;
-  }
-  return plain(corrected) === plain(original) && corrections.length === 0
-    ? { corrected: original, corrections: [] }
-    : { corrected, corrections };
+  return first.includes("->") ? null : feedbackFor(first, original, lines);
 }
 
 /**
