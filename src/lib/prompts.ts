@@ -82,7 +82,7 @@ const TYPED_RULES =
   "It was typed: flag misspellings and lowercase nouns as spelling. Ignore missing final punctuation.";
 
 /**
- * Messages asking the model to check one learner sentence. The reply is a
+ * Messages asking the model to check one learner message. The reply is a
  * few plain lines rather than JSON: the model decodes only a handful of
  * tokens per second, so every token of JSON syntax and every repeated
  * correct word costs the learner time.
@@ -90,6 +90,7 @@ const TYPED_RULES =
  * @param tutorText - The tutor's previous message, for context.
  * @param source - Whether the text came from speech or the keyboard.
  * @param level - Learner level.
+ * @param retry - Give a different example on a second attempt.
  * @returns Messages for a plain completion, read by {@link parseFeedback}.
  */
 function feedbackMessages(

@@ -252,11 +252,12 @@ function checkResult(timedOut: boolean, raw: string, text: string) {
 const CHECK_TIMEOUT_MS = 60_000;
 
 /**
- * Checks one learner sentence.
+ * Checks one learner message.
  * @param text - What the learner said.
  * @param tutorText - The tutor's preceding message.
  * @param source - Speech or keyboard.
  * @param level - Learner level.
+ * @param retry - Whether to prompt with a fresh example.
  * @returns Corrections or the reason the check failed.
  */
 async function checkSentence(
