@@ -3,7 +3,7 @@ library(magick)
 # The social preview card: 1280 x 640 on paper, with the hex sticker on the
 # right and the title, tagline, and URL on the left. The app serves it from
 # public/ for its Open Graph tags, and the same image is the GitHub social
-# preview. Run hextools/script.R first so the sticker is current. Needs the
+# preview. Run hextools/sticker.py first so the sticker is current. Needs the
 # Fraunces and Hanken Grotesk fonts installed.
 
 width <- 1280
