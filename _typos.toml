@@ -24,6 +24,8 @@ extend-exclude = [
 # GitHub event names and generated Fallow keys mandate these spellings.
 synchronize = "synchronize"
 normalized_clone_fingerprints = "normalized_clone_fingerprints"
+# matplotlib's conventional name for an Axes, in hextools/sticker.py.
+ax = "ax"
 
 [default.extend-words]
 # German example sentences in documentation.
