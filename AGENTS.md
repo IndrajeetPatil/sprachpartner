@@ -34,6 +34,10 @@ and use `make actions-lock-verify` to verify it without modifying files.
 
 Use Vite+ (`vp`) and the existing Make targets. Tooling commands live in
 `makefiles/`; run `make hooks-push` to check the pre-push stage explicitly.
+Lists sit one entry per line. Tombi (`tombi.toml`) formats TOML and keeps an
+array expanded when its last item has a trailing comma (Oxfmt skips TOML);
+ryl (`.ryl.toml`) forbids YAML flow sequences and mappings such as `[main]`.
+`make lint-toml` and `make lint-yaml` run them, as do the prek hooks.
 Fallow uses strict rules with no baselines: fix every finding instead of
 suppressing it, splitting large functions and hooks into small ones. CSS limits are measured against
 `src/index.css`, and Lighthouse audits the GitHub Pages base path. Do not

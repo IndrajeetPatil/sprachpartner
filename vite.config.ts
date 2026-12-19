@@ -90,6 +90,9 @@ export default defineConfig({
     ignorePatterns: [
       ...GENERATED,
       "**/*.md",
+      // Tombi formats TOML (tombi.toml) and keeps arrays one item per line;
+      // Oxfmt would collapse short ones.
+      "**/*.toml",
       "pnpm-lock.yaml",
       "skills-lock.json",
     ],

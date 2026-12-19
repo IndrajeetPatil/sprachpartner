@@ -40,3 +40,4 @@ ignore:
   - test-results
   - LICENSE
   - .rumdl_cache
+  - .ryl_cache

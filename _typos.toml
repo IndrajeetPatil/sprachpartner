@@ -3,23 +3,6 @@
 [default]
 locale = "en-gb"
 
-[files]
-extend-exclude = [
-  "pnpm-lock.yaml",
-  # Vendored instructions stay byte-for-byte upstream.
-  ".agents/skills/agent-browser/",
-  "coverage/",
-  # Patches must match upstream files byte for byte.
-  "patches/",
-  # German practice content: prompts, topics, and test fixtures.
-  "src/lib/prompts.ts",
-  "src/lib/topics.ts",
-  "src/lib/*.test.ts",
-  "tests/e2e/",
-  # German interface copy.
-  "src/components/",
-]
-
 [default.extend-identifiers]
 # GitHub event names and generated Fallow keys mandate these spellings.
 synchronize = "synchronize"
@@ -37,6 +20,23 @@ center = "center"
 optimize = "optimize"
 dialog = "dialog"
 catalog = "catalog"
+
+[files]
+extend-exclude = [
+  "pnpm-lock.yaml",
+  # Vendored instructions stay byte-for-byte upstream.
+  ".agents/skills/agent-browser/",
+  "coverage/",
+  # Patches must match upstream files byte for byte.
+  "patches/",
+  # German practice content: prompts, topics, and test fixtures.
+  "src/lib/prompts.ts",
+  "src/lib/topics.ts",
+  "src/lib/*.test.ts",
+  "tests/e2e/",
+  # German interface copy.
+  "src/components/",
+]
 
 # Skills include upstream prose; accept both dialects without disabling spell checks.
 [type.skill]
