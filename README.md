@@ -91,7 +91,7 @@ Install the [Vite+](https://viteplus.dev) CLI, then:
 | --- | --- |
 | `make install` | Install dependencies from the lockfile |
 | `make dev` | Dev server on <http://127.0.0.1:5188> |
-| `make ci` | Format, lint, types, file names, CSS, dead code, duplication, complexity, Markdown, spelling, unit tests, and the build |
+| `make ci` | Format, lint, types, file names, CSS, dead code, duplication, complexity, Markdown, TOML, YAML, spelling, unit tests, and the build |
 | `make test-e2e` | Playwright smoke tests (no model downloads) |
 | `make lighthouse` | Five mobile audits of the Pages build, with median score gates |
 | `make link-check` | Check links and anchors in Markdown docs, as CI does |

@@ -4,7 +4,8 @@ name: frontend-qa
 # requests; pushes to `main` only deploy (see pages.yml).
 on:
   pull_request:
-    branches: [main]
+    branches:
+      - main
 
 permissions:
   contents: read
