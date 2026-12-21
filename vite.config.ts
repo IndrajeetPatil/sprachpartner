@@ -6,16 +6,12 @@ import { defineConfig } from "vite-plus";
 // Vite+ configures the dev and build servers, the formatter (Oxfmt), the
 // linter (Oxlint), the unit tests (Vitest) and the task runner.
 
-const isCI = Boolean(process.env["CI"]);
+// Keep the `fmt` and `lint` blocks as plain literals, without variables, spreads,
+// or function calls: `vp check`, `vp fmt`, and `vp lint` then read them without
+// running this file. Both tools already skip everything in .gitignore (build
+// output, coverage, and reports), so neither block repeats those paths.
 
-const GENERATED = [
-  "coverage/**",
-  "dist/**",
-  ".fallow/**",
-  ".lighthouseci/**",
-  "playwright-report/**",
-  "test-results/**",
-];
+const isCI = Boolean(process.env["CI"]);
 
 export default defineConfig({
   // GitHub Pages serves the site from /<repository>/; local runs use the root.
@@ -28,24 +24,18 @@ export default defineConfig({
   worker: { format: "es" },
   optimizeDeps: { exclude: ["@huggingface/transformers", "@mlc-ai/web-llm"] },
   run: {
+    cache: false,
     tasks: {
-      check: {
-        command: "vp check --deny-warnings --continue-on-error",
-        cache: false,
-      },
-      "test:unit": { command: "vp test --run --coverage", cache: false },
+      check: "vp check --deny-warnings --continue-on-error",
+      "test:unit": "vp test --run --coverage",
       fallow: {
         command: "fallow --fail-on-issues --coverage coverage",
         dependsOn: ["test:unit"],
-        cache: false,
       },
-      lighthouse: {
-        command:
-          "PAGES_BASE=/sprachpartner/ vp build --logLevel warn && vp dlx --silent @lhci/cli@0.17.0 collect && vp dlx --silent @lhci/cli@0.17.0 assert",
-        cache: false,
-      },
-      "test:e2e": { command: "playwright test", cache: false },
-      build: { command: "vp build --logLevel warn", cache: false },
+      lighthouse:
+        "PAGES_BASE=/sprachpartner/ vp build --logLevel warn && vp dlx --silent @lhci/cli@0.17.0 collect && vp dlx --silent @lhci/cli@0.17.0 assert",
+      "test:e2e": "playwright test",
+      build: "vp build --logLevel warn",
     },
   },
   test: {
@@ -88,7 +78,6 @@ export default defineConfig({
     singleAttributePerLine: true,
     sortImports: {},
     ignorePatterns: [
-      ...GENERATED,
       "**/*.md",
       // Tombi formats TOML (tombi.toml) and keeps arrays one item per line;
       // Oxfmt would collapse short ones.
@@ -116,7 +105,6 @@ export default defineConfig({
       perf: "error",
     },
     env: { browser: true, node: true, builtin: true },
-    ignorePatterns: GENERATED,
     options: {
       typeAware: true,
       typeCheck: true,
