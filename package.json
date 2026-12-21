@@ -23,7 +23,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@babel/core": "^7.29.19",
+    "@babel/core": "^8.1.7",
     "@ls-lint/ls-lint": "2.3.2",
     "@playwright/test": "1.66.0",
     "@projectwallace/stylelint-plugin": "^1.1.1",
@@ -37,7 +37,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/coverage-v8": "catalog:",
     "babel-plugin-react-compiler": "^1.0.0",
-    "fallow": "^3.57.0",
+    "fallow": "^3.58.0",
     "stylelint": "^18.2.0",
     "tailwindcss": "^4.3.5",
     "typescript": "~7.0.2",
