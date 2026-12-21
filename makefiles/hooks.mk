@@ -13,9 +13,12 @@ hooks-install: ## Install the pre-commit, pre-push and commit-msg hooks
 hooks: ## Run the pre-commit hooks on all tracked files
 	$(PREK) run --stage pre-commit --all-files --show-diff-on-failure
 
+# `--all-files` gives no commit range, so supply the one a push to main would
+# check; the commit-trailer hook reads it from these variables.
 .PHONY: hooks-push
 hooks-push: ## Run the pre-push hooks on all tracked files
-	$(PREK) run --stage pre-push --all-files --show-diff-on-failure
+	PRE_COMMIT_FROM_REF="$$(git merge-base origin/main HEAD)" PRE_COMMIT_TO_REF=HEAD \
+		$(PREK) run --stage pre-push --all-files --show-diff-on-failure
 
 .PHONY: hooks-update
 hooks-update: ## Update remote hooks to their latest releases and freeze their SHAs
