@@ -114,7 +114,6 @@ function parseAllowedUrl(url: string): string {
  * @returns Every page, concatenated when the pages are arrays.
  */
 async function getJson<T>(url: string): Promise<T> {
-  // fallow-ignore-next-line ssrf -- Allowlisted to Hugging Face Hub and GitHub API origins in parseAllowedUrl.
   const response = await fetch(parseAllowedUrl(url), {
     headers: { "User-Agent": "sprachpartner-model-audit" },
   });

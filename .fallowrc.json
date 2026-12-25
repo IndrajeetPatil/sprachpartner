@@ -62,14 +62,7 @@
     "maxCrap": 21,
     "maxUnitSize": 60,
     "maxFileLines": 500,
-    "coverage": "coverage",
-    "thresholdOverrides": [
-      {
-        "files": ["src/components/useChat.ts"],
-        "maxFileLines": 530,
-        "reason": "Chat hook orchestrates streaming audio, transcription, and TTS state."
-      }
-    ]
+    "coverage": "coverage"
   },
   "entry": ["public/recorder-worklet.js", "src/lib/*Worker.ts"],
   "supportEntry": ["scripts/checkModels.ts"],
