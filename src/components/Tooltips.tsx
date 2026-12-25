@@ -20,12 +20,21 @@ function isTipArea(
 }
 
 /**
+ * Related target of a pointer event, if the event is a pointer event.
+ * @param event - The DOM event.
+ * @returns The related target, or null.
+ */
+function pointerRelatedTarget(event: Event): EventTarget | null {
+  return event instanceof PointerEvent ? event.relatedTarget : null;
+}
+
+/**
  * Whether the pointer left for another hinted control or the hint itself.
  * @param event - The pointer-out event.
  * @returns True when the hint should stay.
  */
 function staysOnTip(event: Event): boolean {
-  const next = event instanceof PointerEvent ? event.relatedTarget : null;
+  const next = pointerRelatedTarget(event);
   return (
     next instanceof Element &&
     next.closest('[data-tip], [role="tooltip"]') !== null
@@ -57,7 +66,7 @@ function stillDismissed(
   event: Event,
   dismissed: HTMLElement | null,
 ): HTMLElement | null {
-  const next = event instanceof PointerEvent ? event.relatedTarget : null;
+  const next = pointerRelatedTarget(event);
   return next instanceof Node && dismissed?.contains(next) === true
     ? dismissed
     : null;

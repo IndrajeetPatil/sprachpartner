@@ -183,41 +183,62 @@ interface ReplyRequest {
 
 /** Only an active reply owns the engine interrupt. Skip cancelled queue entries. */
 async function streamReply(request: ReplyRequest): Promise<string> {
-  const { signal, onStart } = request;
+  const { topic, level, messages, onText, signal, onStart } = request;
   return exclusive(async (queuedAt) => {
     signal.throwIfAborted();
     onStart();
     signal.addEventListener("abort", interrupt);
     try {
-      return await generateReply(request, queuedAt);
+      return await streamCompletion(
+        {
+          label: "reply",
+          messages: replyMessages(topic, level, messages),
+          temperature: 0.8,
+          maxTokens: 160,
+          onText,
+        },
+        queuedAt,
+      );
     } finally {
       signal.removeEventListener("abort", interrupt);
     }
   });
 }
 
-async function generateReply(
-  { topic, level, messages, onText }: ReplyRequest,
+function chunkDelta(chunk: {
+  choices: readonly { delta: { content?: string | null } }[];
+}): string {
+  return chunk.choices[0]?.delta.content ?? "";
+}
+
+async function streamCompletion(
+  options: {
+    label: string;
+    messages: ChatTurn[];
+    temperature: number;
+    maxTokens: number;
+    onText: (text: string) => void;
+  },
   queuedAt: number,
 ): Promise<string> {
   const startedAt = performance.now();
   const chunks = await ready().chat.completions.create({
-    messages: replyMessages(topic, level, messages),
+    messages: options.messages,
     stream: true,
     stream_options: { include_usage: true },
-    temperature: 0.8,
-    max_tokens: 160,
+    temperature: options.temperature,
+    max_tokens: options.maxTokens,
     ...extraBody(),
   });
-  let reply = "";
+  let text = "";
   let usage: Usage | undefined = undefined;
   for await (const chunk of chunks) {
-    reply += chunk.choices[0]?.delta.content ?? "";
+    text += chunkDelta(chunk);
     usage = chunk.usage ?? usage;
-    onText(stripThinking(reply));
+    options.onText(stripThinking(text));
   }
-  logTiming("reply", queuedAt, startedAt, usage);
-  return stripThinking(reply).trim();
+  logTiming(options.label, queuedAt, startedAt, usage);
+  return stripThinking(text).trim();
 }
 
 /**
@@ -317,24 +338,16 @@ async function translate(
 ): Promise<string> {
   return exclusive(async (queuedAt) => {
     onStart();
-    const startedAt = performance.now();
-    const chunks = await ready().chat.completions.create({
-      messages: translateMessages(text),
-      stream: true,
-      stream_options: { include_usage: true },
-      temperature: 0.3,
-      max_tokens: 300,
-      ...extraBody(),
-    });
-    let translation = "";
-    let usage: Usage | undefined = undefined;
-    for await (const chunk of chunks) {
-      translation += chunk.choices[0]?.delta.content ?? "";
-      usage = chunk.usage ?? usage;
-      onText(stripThinking(translation));
-    }
-    logTiming("translate", queuedAt, startedAt, usage);
-    return stripThinking(translation).trim();
+    return streamCompletion(
+      {
+        label: "translate",
+        messages: translateMessages(text),
+        temperature: 0.3,
+        maxTokens: 300,
+        onText,
+      },
+      queuedAt,
+    );
   });
 }
 

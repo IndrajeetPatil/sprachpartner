@@ -14,6 +14,10 @@ import {
 
 const HUB = "https://huggingface.co/api/models";
 const LIB_REPOSITORY = "mlc-ai/binary-mlc-llm-libs";
+const ALLOWED_ORIGINS = new Set([
+  "https://huggingface.co",
+  "https://api.github.com",
+]);
 
 /**
  * Scanner results that are not findings: clean, not run yet, or failed to
@@ -92,12 +96,25 @@ function nextPage(response: Response): string | undefined {
 }
 
 /**
- * Fetches JSON, following the Hub's `Link: <…>; rel="next"` pagination.
+ * Parses and validates that a URL belongs to an allowlisted API origin.
+ * @param url - Candidate URL.
+ * @returns Normalised URL string.
+ */
+function parseAllowedUrl(url: string): string {
+  const parsed = new URL(url);
+  if (!ALLOWED_ORIGINS.has(parsed.origin)) {
+    throw new Error(`Disallowed origin: ${parsed.origin}`);
+  }
+  return parsed.href;
+}
+
+/**
+ * Fetches JSON from an allowlisted API origin, following Hub pagination.
  * @param url - First page.
  * @returns Every page, concatenated when the pages are arrays.
  */
 async function getJson<T>(url: string): Promise<T> {
-  const response = await fetch(url, {
+  const response = await fetch(parseAllowedUrl(url), {
     headers: { "User-Agent": "sprachpartner-model-audit" },
   });
   if (!response.ok) {
