@@ -1,6 +1,9 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
   "failOnParseError": true,
+  "entry": ["public/recorder-worklet.js", "src/lib/*Worker.ts"],
+  "supportEntry": ["scripts/checkModels.ts"],
+  "ignoreDependencies": ["@types/babel__traverse"],
   "rules": {
     "unused-file": "error",
     "unused-export": "error",
@@ -45,16 +48,18 @@
     "high-cyclomatic-complexity": "error",
     "high-cognitive-complexity": "error",
     "high-crap-score": "error",
-    "long-file": "error"
+    "long-file": "error",
+    "hardcoded-secret": "error",
+    "secret-to-network": "error"
   },
   "duplication": {
     "mode": "exact",
     "minTokens": 50,
     "minLines": 4,
+    "threshold": 0,
     "tests": {
       "ignore": false
-    },
-    "ignore": ["src/**/*.test.ts", "tests/**"]
+    }
   },
   "health": {
     "maxCyclomatic": 5,
@@ -62,9 +67,8 @@
     "maxCrap": 21,
     "maxUnitSize": 60,
     "maxFileLines": 500,
-    "coverage": "coverage"
-  },
-  "entry": ["public/recorder-worklet.js", "src/lib/*Worker.ts"],
-  "supportEntry": ["scripts/checkModels.ts"],
-  "ignoreDependencies": ["@types/babel__traverse"]
+    "coverage": "coverage",
+    "failOnStaleThresholdOverride": "stale",
+    "inlineThresholdOverrides": false
+  }
 }
