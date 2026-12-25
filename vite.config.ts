@@ -29,7 +29,8 @@ export default defineConfig({
       check: "vp check --deny-warnings --continue-on-error",
       "test:unit": "vp test --run --coverage",
       fallow: {
-        command: "fallow --fail-on-issues --coverage coverage",
+        command:
+          "fallow doctor --quiet && fallow --fail-on-findings && fallow security --fail-on-findings && fallow health --min-score 90",
         dependsOn: ["test:unit"],
       },
       lighthouse:
