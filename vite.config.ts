@@ -30,7 +30,7 @@ export default defineConfig({
       "test:unit": "vp test --run --coverage",
       fallow: {
         command:
-          "fallow doctor --quiet && fallow --fail-on-findings && fallow security && fallow health --min-score 90",
+          "fallow doctor --quiet && fallow --fail-on-findings && fallow security && fallow health --fail-on-findings --fail-on-stale-threshold-override=stale --min-score 90",
         dependsOn: ["test:unit"],
       },
       lighthouse:
