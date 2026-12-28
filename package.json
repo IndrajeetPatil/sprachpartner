@@ -23,7 +23,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@babel/core": "^7.29.21",
+    "@babel/core": "^8.1.9",
     "@ls-lint/ls-lint": "2.3.2",
     "@playwright/test": "1.66.1",
     "@projectwallace/stylelint-plugin": "^1.1.1",
