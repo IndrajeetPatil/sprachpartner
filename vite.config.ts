@@ -34,7 +34,7 @@ export default defineConfig({
         dependsOn: ["test:unit"],
       },
       lighthouse:
-        "PAGES_BASE=/sprachpartner/ vp build --logLevel warn && vp dlx --silent @lhci/cli@0.17.0 collect && vp dlx --silent @lhci/cli@0.17.0 assert",
+        "PAGES_BASE=/sprachpartner/ vp build --logLevel warn && vp dlx --silent @lhci/cli@0.18.0 collect && vp dlx --silent @lhci/cli@0.18.0 assert",
       "test:e2e": "playwright test",
       build: "vp build --logLevel warn",
     },

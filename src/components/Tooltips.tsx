@@ -127,7 +127,7 @@ function Tooltips(): ReactElement | null {
       timer = setTimeout(() => {
         hovered = null;
         setTarget(focused);
-      }, 150);
+      }, 300);
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape") hide();

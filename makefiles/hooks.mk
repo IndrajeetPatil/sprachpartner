@@ -2,7 +2,7 @@
 
 # Local prek version, including its built-in hooks. Keep it aligned with
 # prek-action's latest-known version in CI.
-PREK_VERSION := 0.6.1
+PREK_VERSION := 0.6.2
 PREK := $(UV) tool run prek@$(PREK_VERSION)
 
 .PHONY: hooks-install
