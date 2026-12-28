@@ -21,4 +21,4 @@ concurrency:
 
 jobs:
   conventional-commits:
-    uses: IndrajeetPatil/workflows/.github/workflows/conventional-commits.yaml@9823cbb22a8e7f38b24324921185702ef975808b # v3.2.1
+    uses: IndrajeetPatil/workflows/.github/workflows/conventional-commits.yaml@a1e2a729cc8b8536b129a48233d2c4445de78f47 # v3.2.2
