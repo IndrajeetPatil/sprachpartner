@@ -1,9 +1,9 @@
 ##@ Quality
 
-RUMDL_VERSION := 0.4.2
+RUMDL_VERSION := 0.4.4
 # Keep in step with the tombi and ryl hook revisions in prek.toml.
-TOMBI_VERSION := 1.12.1
-RYL_VERSION := 0.30.1
+TOMBI_VERSION := 1.12.9
+RYL_VERSION := 0.31.0
 
 .PHONY: qa
 qa: file-naming lint typecheck fallow css-quality lint-markdown lint-toml lint-yaml spell-check ## Run every static quality gate and unit tests
