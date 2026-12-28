@@ -280,6 +280,7 @@ function useScrollToEnd(
       window.scrollTo(0, 0);
       return undefined;
     }
+    element.scrollIntoView({ block: "end" });
     let following = true;
     const track = () => {
       following =
