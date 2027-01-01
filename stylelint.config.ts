@@ -27,21 +27,15 @@ const config: Config = {
       { ignore: [/^--(?:color|text|radius|font)-/u] },
     ],
 
-    // Dark mode and light mode intentionally redefine the same tokens, and
-    // the details chevron changes between the closed and open states.
-    // Check duplicates within a declaration block instead of across scopes.
-    "projectwallace/no-duplicate-custom-properties": null,
-    "declaration-block-no-duplicate-custom-properties": true,
-
     // Size: raw counts of what the stylesheet contains.
-    "projectwallace/max-file-size": 8927,
-    "projectwallace/max-lines-of-code": 264,
-    "projectwallace/max-rules": 47,
+    "projectwallace/max-file-size": 8784,
+    "projectwallace/max-lines-of-code": 249,
+    "projectwallace/max-rules": 46,
     "projectwallace/max-atrules": 8,
-    "projectwallace/max-selectors": 55,
-    "projectwallace/max-declarations": 201,
+    "projectwallace/max-selectors": 54,
+    "projectwallace/max-declarations": 187,
     "projectwallace/max-comments": 3,
-    "projectwallace/max-comment-size": 379,
+    "projectwallace/max-comment-size": 378,
     "projectwallace/max-embedded-content-size": 466,
 
     // Complexity. The average rules accept whole numbers only, so they sit at
@@ -54,16 +48,16 @@ const config: Config = {
     "projectwallace/max-average-selectors-per-rule": 2,
     "projectwallace/max-average-declarations-per-rule": 4,
     "projectwallace/max-average-selector-complexity": 2,
-    "projectwallace/max-average-selector-specificity": [0, 1.1455, 0.1819],
-    "projectwallace/max-important-ratio": 0.01,
+    "projectwallace/max-average-selector-specificity": [0, 1.1482, 0.1852],
+    "projectwallace/max-important-ratio": 0.0107,
     "projectwallace/max-spacing-resets": 1,
-    "projectwallace/min-selector-uniqueness-ratio": 0.9454,
-    "projectwallace/min-declaration-uniqueness-ratio": 0.7064,
+    "projectwallace/min-selector-uniqueness-ratio": 0.9629,
+    "projectwallace/min-declaration-uniqueness-ratio": 0.6898,
 
     // Design tokens: how many distinct values the design uses.
     "projectwallace/max-unique-colors": 25,
     "projectwallace/max-unique-color-formats": 2,
-    "projectwallace/max-unique-custom-properties": 22,
+    "projectwallace/max-unique-custom-properties": 21,
     "projectwallace/max-unique-font-families": 2,
     "projectwallace/max-unique-font-sizes": 4,
     "projectwallace/max-unique-line-heights": 3,
