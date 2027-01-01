@@ -19,6 +19,26 @@ test("home screen offers topics, levels, and models", async ({ page }) => {
   );
 });
 
+test("theme colours follow the system and a saved override", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("./");
+
+  const root = page.locator("html");
+  const start = page.getByRole("button", { name: "Gespräch beginnen" });
+
+  await expect(root).toHaveCSS("background-color", "rgb(23, 20, 16)");
+  await expect(start).toHaveCSS("background-color", "rgb(134, 191, 164)");
+
+  await page.getByRole("button", { name: "Dark mode" }).click();
+  await expect(root).toHaveCSS("background-color", "rgb(250, 248, 244)");
+  await expect(start).toHaveCSS("background-color", "rgb(20, 88, 77)");
+
+  await page.reload();
+  await expect(root).toHaveCSS("background-color", "rgb(250, 248, 244)");
+});
+
 test("settings persist in IndexedDB", async ({ page }) => {
   await page.goto("./");
   await page

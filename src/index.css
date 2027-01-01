@@ -5,20 +5,20 @@
 /* Dark mode is class-based: `.dark` on <html>, set by src/lib/theme.ts. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Tokens mirror DESIGN.md; light values here, dark counterparts in `.dark`. */
+/* Tokens mirror DESIGN.md; `color-scheme` below selects the active colour. */
 @theme {
-  --color-bg: #faf8f4;
-  --color-bg-alt: #f2efe8;
-  --color-surface: #fdfcf9;
-  --color-ink: #201d18;
-  --color-muted: #5d574c;
-  --color-accent: #14584d;
-  --color-accent-light: #0e7466;
-  --color-line: #e3ded2;
-  --color-rust: #9a3d2e;
-  --color-ochre: #7a5410;
-  --color-slate: #3f5b7d;
-  --color-plum: #7d3f68;
+  --color-bg: light-dark(#faf8f4, #171410);
+  --color-bg-alt: light-dark(#f2efe8, #1d1a15);
+  --color-surface: light-dark(#fdfcf9, #211d17);
+  --color-ink: light-dark(#201d18, #ede8de);
+  --color-muted: light-dark(#5d574c, #a9a294);
+  --color-accent: light-dark(#14584d, #86bfa4);
+  --color-accent-light: light-dark(#0e7466, #a9d3bb);
+  --color-line: light-dark(#e3ded2, #3a352c);
+  --color-rust: light-dark(#9a3d2e, #e8a290);
+  --color-ochre: light-dark(#7a5410, #dcb877);
+  --color-slate: light-dark(#3f5b7d, #a3bedd);
+  --color-plum: light-dark(#7d3f68, #dda7cd);
 
   --font-serif: "Fraunces Variable", ui-serif, Georgia, serif;
   --font-sans: "Hanken Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
@@ -31,21 +31,6 @@
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
-}
-
-.dark {
-  --color-bg: #171410;
-  --color-bg-alt: #1d1a15;
-  --color-surface: #211d17;
-  --color-ink: #ede8de;
-  --color-muted: #a9a294;
-  --color-accent: #86bfa4;
-  --color-accent-light: #a9d3bb;
-  --color-line: #3a352c;
-  --color-rust: #e8a290;
-  --color-ochre: #dcb877;
-  --color-slate: #a3bedd;
-  --color-plum: #dda7cd;
 }
 
 @layer base {
@@ -246,14 +231,13 @@
     appearance: none;
     cursor: pointer;
     padding-right: 2.5rem;
-    background-image: var(--chevron);
     background-repeat: no-repeat;
     background-position: right 0.9rem center;
     background-size: 12px;
-    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%235d574c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%235d574c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
   .dark .select {
-    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23a9a294' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23a9a294' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
 
   /* Corrections, Grammarly-style: what was wrong struck through in rust,

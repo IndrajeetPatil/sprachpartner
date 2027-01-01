@@ -53,7 +53,9 @@ rounded:
 
 # DESIGN.md
 
-The design tokens mirror `src/index.css`.
+The design tokens mirror `src/index.css`, where each `light-dark()` pair
+contains the light and dark colours in that order. The theme toggle sets the
+root's `color-scheme` through the `.dark` class.
 
 ## Choices
 
