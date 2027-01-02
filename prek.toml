@@ -63,9 +63,9 @@ args = [
   "--deny=Assisted-by",
 ]
 
-# Catches prose/Markdown agent attribution in commit messages (commit-msg) and,
-# once the pinned conventional-commits workflow is updated, PR titles/bodies;
-# kept off pre-commit so docs/configs describing the ban are not flagged.
+# Catches prose/Markdown agent attribution in commit messages and PR
+# titles/bodies via commit-msg; kept off pre-commit so docs/configs describing
+# the ban are not flagged.
 [[repos.hooks]]
 id = "deny-pattern"
 alias = "deny-agent-attribution"
