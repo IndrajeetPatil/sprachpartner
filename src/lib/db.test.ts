@@ -1,72 +1,33 @@
+import {
+  IDBCursor,
+  IDBDatabase,
+  IDBFactory,
+  IDBIndex,
+  IDBObjectStore,
+  IDBRequest,
+  IDBTransaction,
+} from "fake-indexeddb";
+import { openDB } from "idb";
 import { describe, expect, test, vi } from "vite-plus/test";
 
 import { ASR_OPTIONS, LLM_OPTIONS } from "./models.ts";
 import { MAX_MESSAGE_LENGTH } from "./schemas.ts";
 import type { Conversation, Settings, VocabEntry } from "./schemas.ts";
 
-interface StoreData {
-  rows: Map<string, unknown>;
-}
-
-function makeRequest(run: () => unknown): EventTarget {
-  const target = new EventTarget();
-  queueMicrotask(() => {
-    Object.defineProperty(target, "result", { value: run() });
-    target.dispatchEvent(new Event("success"));
-  });
-  return target;
-}
-
-function rowId(value: unknown): string {
-  return typeof value === "object" && value !== null && "id" in value
-    ? String(value.id)
-    : "";
-}
-
-function createFakeIdb() {
-  const stores = new Map<string, StoreData>([
-    ["conversations", { rows: new Map() }],
-    ["vocabulary", { rows: new Map() }],
-    ["settings", { rows: new Map() }],
-  ]);
-
-  const makeStore = (name: string, transaction: EventTarget) => {
-    const data = stores.get(name);
-    return {
-      transaction,
-      getAll: () => makeRequest(() => [...(data?.rows.values() ?? [])]),
-      get: (key: string) => makeRequest(() => data?.rows.get(key)),
-      put: (value: unknown, key?: string) => {
-        const request = makeRequest(() => {
-          const id = key ?? rowId(value);
-          data?.rows.set(id, value);
-          return id;
-        });
-        queueMicrotask(() => transaction.dispatchEvent(new Event("complete")));
-        return request;
-      },
-      delete: (key: string) =>
-        makeRequest(() => {
-          data?.rows.delete(key);
-        }),
-    };
-  };
-
-  const fakeDb = {
-    objectStoreNames: { contains: () => true },
-    transaction: (name: string) => {
-      const tx = new EventTarget();
-      return {
-        objectStore: () => makeStore(name, tx),
-      };
-    },
-  };
-
-  vi.stubGlobal("indexedDB", {
-    open: () => makeRequest(() => fakeDb),
-  });
-
-  return stores;
+async function createFakeDb() {
+  vi.stubGlobal("indexedDB", new IDBFactory());
+  vi.stubGlobal("IDBCursor", IDBCursor);
+  vi.stubGlobal("IDBDatabase", IDBDatabase);
+  vi.stubGlobal("IDBIndex", IDBIndex);
+  vi.stubGlobal("IDBObjectStore", IDBObjectStore);
+  vi.stubGlobal("IDBRequest", IDBRequest);
+  vi.stubGlobal("IDBTransaction", IDBTransaction);
+  vi.resetModules();
+  const db = await import("./db.ts");
+  // Trigger database creation so tests can also inject raw corrupt records.
+  await db.loadSettings();
+  const raw = await openDB("sprachpartner", 1);
+  return { db, raw };
 }
 
 const VALID_LLM = LLM_OPTIONS[0]?.id ?? "";
@@ -117,20 +78,18 @@ function sampleSettings(overrides: Partial<Settings> = {}): Settings {
 
 describe("db validation boundaries", () => {
   test("validates conversations on write and skips/restores corrupt reads", async () => {
-    vi.resetModules();
-    const stores = createFakeIdb();
-    const db = await import("./db.ts");
+    const { db, raw } = await createFakeDb();
 
     await expect(
       db.saveConversation(sampleConversation({ createdAt: -1 })),
     ).rejects.toThrow(/>=0/u);
-    expect(stores.get("conversations")?.rows.size).toBe(0);
+    expect(await raw.count("conversations")).toBe(0);
 
     await db.saveConversation(sampleConversation());
     await db.saveConversation(
       sampleConversation({ id: "c2", updatedAt: 50, createdAt: 40 }),
     );
-    stores.get("conversations")?.rows.set("corrupt", { id: "corrupt" });
+    await raw.put("conversations", { id: "corrupt" });
 
     const listed = await db.listConversations();
     expect(listed.map((item) => item.id)).toStrictEqual(["c2", "c1"]);
@@ -146,9 +105,7 @@ describe("db validation boundaries", () => {
   });
 
   test("preserves previously valid legacy stored conversations", async () => {
-    vi.resetModules();
-    const stores = createFakeIdb();
-    const db = await import("./db.ts");
+    const { db, raw } = await createFakeDb();
 
     const legacyLong = sampleConversation({
       id: "legacy-long",
@@ -174,7 +131,7 @@ describe("db validation boundaries", () => {
         },
       ],
     });
-    stores.get("conversations")?.rows.set("legacy-long", legacyLong);
+    await raw.put("conversations", legacyLong);
 
     const listed = await db.listConversations();
     expect(listed.map((item) => item.id)).toStrictEqual(["legacy-long"]);
@@ -189,21 +146,19 @@ describe("db validation boundaries", () => {
   });
 
   test("validates vocabulary entries on write and skips corrupt reads", async () => {
-    vi.resetModules();
-    const stores = createFakeIdb();
-    const db = await import("./db.ts");
+    const { db, raw } = await createFakeDb();
 
     await db.addVocabulary([]);
     await expect(db.addVocabulary([sampleVocab({ at: -1 })])).rejects.toThrow(
       />=0/u,
     );
-    expect(stores.get("vocabulary")?.rows.size).toBe(0);
+    expect(await raw.count("vocabulary")).toBe(0);
 
     await db.addVocabulary([
       sampleVocab({ id: "v1", at: 10 }),
       sampleVocab({ id: "v2", at: 20 }),
     ]);
-    stores.get("vocabulary")?.rows.set("corrupt-v", { wrong: "" });
+    await raw.put("vocabulary", { id: "corrupt-v", wrong: "" });
     expect((await db.listVocabulary()).map((item) => item.id)).toStrictEqual([
       "v2",
       "v1",
@@ -216,9 +171,7 @@ describe("db validation boundaries", () => {
   });
 
   test("validates settings on write and falls back on corrupt stored settings", async () => {
-    vi.resetModules();
-    const stores = createFakeIdb();
-    const db = await import("./db.ts");
+    const { db, raw } = await createFakeDb();
 
     await expect(
       db.saveSettings(sampleSettings({ llmModel: "not-configured" })),
@@ -232,7 +185,7 @@ describe("db validation boundaries", () => {
       db.saveSettings(sampleSettings({ asrModel: "not-configured" })),
     ).rejects.toThrow(/Unknown speech model/u);
 
-    stores.get("settings")?.rows.set("settings", { level: "Z9" });
+    await raw.put("settings", { level: "Z9" }, "settings");
     expect(await db.loadSettings()).toStrictEqual(db.DEFAULT_SETTINGS);
   });
 });
