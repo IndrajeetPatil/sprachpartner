@@ -3,7 +3,8 @@
 // the runtime files come from this site, so the only download is the voice.
 import { TtsSession } from "@mintplex-labs/piper-tts-web";
 
-import type { TtsRequest, TtsResponse } from "./ttsProtocol.ts";
+import { ttsRequestSchema } from "./ttsProtocol.ts";
+import type { TtsResponse } from "./ttsProtocol.ts";
 
 let session: TtsSession | null = null;
 /** One synthesis at a time: the ONNX session is not re-entrant. */
@@ -17,8 +18,17 @@ function post(message: TtsResponse): void {
   globalThis.postMessage(message);
 }
 
-globalThis.addEventListener("message", (event: MessageEvent<TtsRequest>) => {
-  const request = event.data;
+globalThis.addEventListener("message", (event: MessageEvent) => {
+  const parsed = ttsRequestSchema.safeParse(event.data);
+  if (!parsed.success) {
+    post({
+      type: "error",
+      id: null,
+      message: "Invalid voice worker request",
+    });
+    return;
+  }
+  const request = parsed.data;
   const task = async () => {
     if (request.type === "load") {
       session ??= await TtsSession.create({

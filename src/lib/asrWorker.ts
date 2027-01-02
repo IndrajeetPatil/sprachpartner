@@ -8,7 +8,8 @@ import type {
 import onnxMjs from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url";
 import onnxWasm from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
 
-import type { AsrRequest, AsrResponse } from "./asrProtocol.ts";
+import { asrRequestSchema, parseWhisperOutput } from "./asrProtocol.ts";
+import type { AsrResponse } from "./asrProtocol.ts";
 
 // Serve the ONNX runtime from this site rather than a public CDN.
 const onnxBackend = env.backends.onnx;
@@ -92,18 +93,6 @@ async function load(
 }
 
 /**
- * The text of a pipeline result, which may come wrapped in an array.
- * @param output - Pipeline output.
- * @returns The transcript, empty when there is none.
- */
-function transcriptOf(
-  output: { text: string } | readonly { text: string }[],
-): string {
-  const result = Array.isArray(output) ? output[0] : output;
-  return result?.text ?? "";
-}
-
-/**
  * Transcribes German speech.
  * @param id - Request id, echoed back.
  * @param audio - 16 kHz mono samples.
@@ -112,16 +101,25 @@ async function transcribe(id: number, audio: Float32Array): Promise<void> {
   if (recogniser === null) {
     throw new Error("speech model not loaded");
   }
-  const output = await recogniser(audio, {
+  const output: unknown = await recogniser(audio, {
     language: "german",
     task: "transcribe",
     chunk_length_s: 30,
   });
-  post({ type: "result", id, text: transcriptOf(output) });
+  post({ type: "result", id, text: parseWhisperOutput(output) });
 }
 
-globalThis.addEventListener("message", (event: MessageEvent<AsrRequest>) => {
-  const request = event.data;
+globalThis.addEventListener("message", (event: MessageEvent) => {
+  const parsed = asrRequestSchema.safeParse(event.data);
+  if (!parsed.success) {
+    post({
+      type: "error",
+      id: null,
+      message: "Invalid speech worker request",
+    });
+    return;
+  }
+  const request = parsed.data;
   const task =
     request.type === "load"
       ? load(request.model, request.revision, request.encoder)

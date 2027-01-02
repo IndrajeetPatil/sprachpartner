@@ -3,6 +3,7 @@ import piperData from "@diffusionstudio/piper-wasm/build/piper_phonemize.data?ur
 import piperWasm from "@diffusionstudio/piper-wasm/build/piper_phonemize.wasm?url";
 import onnxWasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 
+import { ttsResponseSchema } from "./ttsProtocol.ts";
 import type { TtsRequest, TtsResponse } from "./ttsProtocol.ts";
 import { settle, waitForLoad } from "./workerClient.ts";
 import type { Pending } from "./workerClient.ts";
@@ -17,16 +18,22 @@ let ready = false;
 let nextId = 1;
 const pending = new Map<number, Pending<Blob>>();
 
-/**
- * Routes worker messages to the speak promises waiting for them.
- * @param event - Worker message.
- */
-function onMessage(event: MessageEvent<TtsResponse>): void {
-  const message = event.data;
+function dispatchReply(message: TtsResponse): void {
   if (message.type === "audio") {
     settle(pending, message.id, { value: message.wav });
   } else if (message.type === "error" && message.id !== null) {
     settle(pending, message.id, { error: message.message });
+  }
+}
+
+/**
+ * Routes worker messages to the speak promises waiting for them.
+ * @param event - Worker message.
+ */
+function onMessage(event: MessageEvent): void {
+  const parsed = ttsResponseSchema.safeParse(event.data);
+  if (parsed.success) {
+    dispatchReply(parsed.data);
   }
 }
 
@@ -67,7 +74,7 @@ async function loadVoice(
   if (loading !== null) {
     return loading;
   }
-  loading = waitForLoad(getWorker(), ({ loaded, total }) =>
+  loading = waitForLoad(getWorker(), ttsResponseSchema, ({ loaded, total }) =>
     progressListener(loaded / Math.max(total, 1)),
   ).then(
     () => {

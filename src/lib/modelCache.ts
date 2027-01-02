@@ -1,6 +1,7 @@
 // Whether a model is already in this browser's cache, so the app only asks
 // for consent when something would actually be downloaded.
 import type { AppConfig } from "@mlc-ai/web-llm";
+import { z } from "zod";
 
 import { pinnedAppConfig } from "./llmConfig.ts";
 import { asrOption } from "./models.ts";
@@ -160,20 +161,29 @@ interface Connection {
   cellular: boolean;
 }
 
+const networkInfoSchema = z
+  .object({
+    saveData: z.boolean().optional(),
+    type: z.string().optional(),
+  })
+  .readonly();
+
 /**
  * What the browser reveals about the connection. Only Chromium exposes this,
  * so absence means "unknown", never "safe".
  * @returns Connection hints.
  */
 function connection(): Connection {
-  const info = (
-    navigator as Navigator & {
-      connection?: { saveData?: boolean; type?: string };
-    }
-  ).connection;
+  if (!("connection" in navigator)) {
+    return { saveData: false, cellular: false };
+  }
+  const parsed = networkInfoSchema.safeParse(navigator["connection"]);
+  if (!parsed.success) {
+    return { saveData: false, cellular: false };
+  }
   return {
-    saveData: info?.saveData === true,
-    cellular: info?.type === "cellular",
+    saveData: parsed.data.saveData === true,
+    cellular: parsed.data.type === "cellular",
   };
 }
 

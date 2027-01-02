@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { KeyboardEvent, ReactElement } from "react";
 
+import { MAX_MESSAGE_LENGTH, messageTextSchema } from "../lib/schemas.ts";
 import { Icon } from "./Icon.tsx";
 import { UpdateNotice } from "./UpdateNotice.tsx";
 import type { useChat } from "./useChat.ts";
@@ -215,7 +216,11 @@ function typedAnswerReady(
   state: Recorder["state"],
   trimmed: string,
 ) {
-  return !disabled && state === "idle" && trimmed !== "";
+  return (
+    !disabled &&
+    state === "idle" &&
+    messageTextSchema.safeParse(trimmed).success
+  );
 }
 
 function updateBusy(
@@ -309,6 +314,7 @@ function Composer(
           id="composer"
           className="input min-h-12 min-w-0 flex-1 resize-none py-2.5"
           rows={1}
+          maxLength={MAX_MESSAGE_LENGTH}
           placeholder="Deine Antwort…"
           value={text}
           disabled={recorder.state === "recording"}

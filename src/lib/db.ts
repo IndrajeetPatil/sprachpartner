@@ -113,6 +113,7 @@ async function getConversation(id: string): Promise<Conversation | null> {
  * @param conversation - Conversation to store.
  */
 async function saveConversation(conversation: Conversation): Promise<void> {
+  const validated = conversationSchema.parse(conversation);
   const target = await store(CONVERSATIONS, "readwrite");
   // A put can succeed before the browser aborts the transaction at commit.
   await new Promise<void>((resolve, reject) => {
@@ -121,7 +122,7 @@ async function saveConversation(conversation: Conversation): Promise<void> {
     transaction.addEventListener("abort", () =>
       reject(transaction.error ?? new Error("Could not save the conversation")),
     );
-    target.put(conversation);
+    target.put(validated);
   });
 }
 
@@ -155,8 +156,9 @@ async function addVocabulary(entries: readonly VocabEntry[]): Promise<void> {
   if (entries.length === 0) {
     return;
   }
+  const validated = entries.map((entry) => vocabEntrySchema.parse(entry));
   const target = await store(VOCABULARY, "readwrite");
-  await Promise.all(entries.map(async (entry) => done(target.put(entry))));
+  await Promise.all(validated.map(async (entry) => done(target.put(entry))));
 }
 
 /**
@@ -182,7 +184,8 @@ async function loadSettings(): Promise<Settings> {
  * @param settings - Settings.
  */
 async function saveSettings(settings: Settings): Promise<void> {
-  await done((await store(SETTINGS, "readwrite")).put(settings, SETTINGS_KEY));
+  const validated = settingsSchema.parse(settings);
+  await done((await store(SETTINGS, "readwrite")).put(validated, SETTINGS_KEY));
 }
 
 export {

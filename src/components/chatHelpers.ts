@@ -241,7 +241,10 @@ async function assess(
     ),
   );
   if (typeof feedback !== "string") {
-    await addVocabulary(vocabularyEntries(feedback, idOf(latest)));
+    const conversationId = idOf(latest);
+    if (conversationId !== "") {
+      await addVocabulary(vocabularyEntries(feedback, conversationId));
+    }
   }
 }
 
