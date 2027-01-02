@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import type { z } from "zod";
 
 import {
   ASR_OPTIONS,
@@ -6,6 +7,7 @@ import {
   VOICE_OPTION,
   formatSize,
 } from "../lib/models.ts";
+import { asrModelSchema, llmModelSchema, voiceSchema } from "../lib/schemas.ts";
 import type { Settings } from "../lib/schemas.ts";
 import { DisclosureSummary } from "./DisclosureSummary.tsx";
 import { Icon } from "./Icon.tsx";
@@ -73,6 +75,17 @@ function ModelSelect(
   );
 }
 
+function parseChoice<T>(
+  schema: z.ZodType<T>,
+  value: string,
+  apply: (parsed: T) => void,
+): void {
+  const parsed = schema.safeParse(value);
+  if (parsed.success) {
+    apply(parsed.data);
+  }
+}
+
 /**
  * The tutor's voice and whether replies are read aloud.
  * @param props - Settings and their setter.
@@ -88,10 +101,9 @@ function VoiceSettings(props: SettingsProps): ReactElement {
           className="select mt-2 w-full"
           value={settings.voice}
           onChange={(event) =>
-            onSettings({
-              ...settings,
-              voice: event.target.value === "system" ? "system" : "natural",
-            })
+            parseChoice(voiceSchema, event.target.value, (voice) =>
+              onSettings({ ...settings, voice }),
+            )
           }
         >
           <option value="natural">Thorsten (natural)</option>
@@ -142,13 +154,21 @@ function PracticeSettings(props: SettingsProps): ReactElement {
           label="Tutor model"
           options={LLM_OPTIONS}
           value={settings.llmModel}
-          onChange={(llmModel) => onSettings({ ...settings, llmModel })}
+          onChange={(value) =>
+            parseChoice(llmModelSchema, value, (llmModel) =>
+              onSettings({ ...settings, llmModel }),
+            )
+          }
         />
         <ModelSelect
           label="Speech recogniser"
           options={ASR_OPTIONS}
           value={settings.asrModel}
-          onChange={(asrModel) => onSettings({ ...settings, asrModel })}
+          onChange={(value) =>
+            parseChoice(asrModelSchema, value, (asrModel) =>
+              onSettings({ ...settings, asrModel }),
+            )
+          }
         />
       </div>
       <VoiceSettings

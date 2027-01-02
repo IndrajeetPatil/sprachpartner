@@ -8,7 +8,7 @@ import {
 } from "../lib/db.ts";
 import { newId } from "../lib/ids.ts";
 import { VOICE_OPTION } from "../lib/models.ts";
-import { LEVELS, levelSchema } from "../lib/schemas.ts";
+import { LEVELS, MAX_TOPIC_LENGTH, levelSchema } from "../lib/schemas.ts";
 import type { Conversation, Settings } from "../lib/schemas.ts";
 import { TOPICS } from "../lib/topics.ts";
 import { warmUp } from "../lib/warmUp.ts";
@@ -240,7 +240,7 @@ function TopicPicker(
         className="input mt-2 w-full"
         placeholder="z. B. mein letzter Urlaub"
         value={props.topic}
-        maxLength={120}
+        maxLength={MAX_TOPIC_LENGTH}
         onChange={(event) => props.onTopic(event.target.value)}
       />
       <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
@@ -285,12 +285,12 @@ function StartRow(
             className="select mt-2 w-full"
             aria-label="Niveau · Level"
             value={settings.level}
-            onChange={(event) =>
-              onSettings({
-                ...settings,
-                level: levelSchema.parse(event.target.value),
-              })
-            }
+            onChange={(event) => {
+              const parsed = levelSchema.safeParse(event.target.value);
+              if (parsed.success) {
+                onSettings({ ...settings, level: parsed.data });
+              }
+            }}
           >
             {LEVELS.map((level) => (
               <option

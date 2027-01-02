@@ -1,4 +1,5 @@
 // Page-side client for the speech-recognition worker.
+import { asrResponseSchema } from "./asrProtocol.ts";
 import type { AsrRequest, AsrResponse } from "./asrProtocol.ts";
 import { asrOption } from "./models.ts";
 import { cleanTranscript } from "./transcript.ts";
@@ -62,7 +63,7 @@ async function loadAsr(
     return loadAsr(model, onProgress);
   }
   ready = "";
-  const promise = waitForLoad(getWorker(), (progress) =>
+  const promise = waitForLoad(getWorker(), asrResponseSchema, (progress) =>
     loading?.onProgress(progress),
   ).then(
     () => {
@@ -80,16 +81,22 @@ async function loadAsr(
   return promise;
 }
 
-/**
- * Routes transcription results to their callers.
- * @param event - Worker message.
- */
-function onResult(event: MessageEvent<AsrResponse>): void {
-  const message = event.data;
+function dispatchReply(message: AsrResponse): void {
   if (message.type === "result") {
     settle(pending, message.id, { value: cleanTranscript(message.text) });
   } else if (message.type === "error" && message.id !== null) {
     settle(pending, message.id, { error: message.message });
+  }
+}
+
+/**
+ * Routes transcription results to their callers.
+ * @param event - Worker message.
+ */
+function onResult(event: MessageEvent): void {
+  const parsed = asrResponseSchema.safeParse(event.data);
+  if (parsed.success) {
+    dispatchReply(parsed.data);
   }
 }
 

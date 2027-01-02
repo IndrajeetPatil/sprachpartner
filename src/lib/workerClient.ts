@@ -1,10 +1,33 @@
 // Page-side plumbing shared by the speech-recognition and voice workers.
+import { z } from "zod";
 
 /** A caller waiting for a worker reply. */
 interface Pending<T> {
   resolve: (value: T) => void;
   reject: (error: Error) => void;
 }
+
+const progressMessageSchema = z
+  .strictObject({
+    type: z.literal("progress"),
+    loaded: z.number().finite().nonnegative(),
+    total: z.number().finite().nonnegative(),
+  })
+  .readonly();
+
+const readyMessageSchema = z
+  .strictObject({
+    type: z.literal("ready"),
+  })
+  .readonly();
+
+const errorMessageSchema = z
+  .strictObject({
+    type: z.literal("error"),
+    id: z.number().int().positive().nullable(),
+    message: z.string(),
+  })
+  .readonly();
 
 /** Bytes downloaded so far, across every file of a load. */
 interface LoadProgress {
@@ -14,10 +37,10 @@ interface LoadProgress {
 
 /** The worker messages that matter while a model or voice loads. */
 type LoadMessage =
-  | ({ type: "progress" } & LoadProgress)
-  | { type: "ready" }
-  | { type: "error"; id: number | null; message: string }
-  | { type: "result" | "audio" };
+  | z.infer<typeof progressMessageSchema>
+  | z.infer<typeof readyMessageSchema>
+  | z.infer<typeof errorMessageSchema>
+  | { readonly type: "result" | "audio" };
 
 /**
  * Settles and forgets the caller waiting for a reply.
@@ -53,24 +76,41 @@ function loadOutcome(message: LoadMessage): "ready" | Error | null {
     : null;
 }
 
+function handleLoadMessage<T extends LoadMessage>(
+  schema: z.ZodType<T>,
+  event: Event,
+  onProgress: (progress: LoadProgress) => void,
+): "ready" | Error | null {
+  if (!(event instanceof MessageEvent)) {
+    return null;
+  }
+  const parsed = schema.safeParse(event.data);
+  if (!parsed.success) {
+    return null;
+  }
+  const message = parsed.data;
+  if (message.type === "progress") {
+    onProgress(message);
+    return null;
+  }
+  return loadOutcome(message);
+}
+
 /**
  * Waits for the worker to report that a load finished.
  * @param target - The worker that is loading.
+ * @param schema - Schema validating messages from the worker.
  * @param onProgress - Receives each progress message.
  * @returns Resolves on `ready`; rejects on an error not tied to a request.
  */
-async function waitForLoad(
-  target: Worker,
+async function waitForLoad<T extends LoadMessage>(
+  target: EventTarget,
+  schema: z.ZodType<T>,
   onProgress: (progress: LoadProgress) => void,
 ): Promise<void> {
   return new Promise<void>((resolve, reject) => {
-    const listener = (event: MessageEvent<LoadMessage>) => {
-      const message = event.data;
-      if (message.type === "progress") {
-        onProgress(message);
-        return;
-      }
-      const outcome = loadOutcome(message);
+    const listener = (event: Event) => {
+      const outcome = handleLoadMessage(schema, event, onProgress);
       if (outcome === null) {
         return;
       }
@@ -85,5 +125,11 @@ async function waitForLoad(
   });
 }
 
-export { settle, waitForLoad };
+export {
+  progressMessageSchema,
+  readyMessageSchema,
+  errorMessageSchema,
+  settle,
+  waitForLoad,
+};
 export type { LoadProgress, Pending };

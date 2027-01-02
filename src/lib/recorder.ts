@@ -48,13 +48,12 @@ class Recorder {
     if (this.stopped) return;
     const source = this.context.createMediaStreamSource(this.stream);
     const node = new AudioWorkletNode(this.context, "recorder");
-    node.port.addEventListener(
-      "message",
-      (event: MessageEvent<Float32Array>) => {
+    node.port.addEventListener("message", (event: MessageEvent) => {
+      if (event.data instanceof Float32Array) {
         this.chunks.push(event.data);
         onLevel(rms(event.data));
-      },
-    );
+      }
+    });
     node.port.start();
     source.connect(node);
   }

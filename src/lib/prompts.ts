@@ -1,7 +1,11 @@
 // Prompts for the tutor and the parser for its corrections. The tutor's
 // replies and the corrections come from separate calls: small models hold a
 // conversation better when they are not also correcting.
-import { CORRECTION_TYPES, correctionSchema } from "./schemas.ts";
+import {
+  CORRECTION_TYPES,
+  correctionSchema,
+  feedbackSchema,
+} from "./schemas.ts";
 import type { Correction, Feedback, Level, Message } from "./schemas.ts";
 import { splitSentences } from "./sentences.ts";
 
@@ -200,7 +204,8 @@ function applyEdits(original: string, edits: Edit[]): Feedback | null {
     corrections.unshift(correction);
     limit = start;
   }
-  return { corrected, corrections };
+  const parsed = feedbackSchema.safeParse({ corrected, corrections });
+  return parsed.success ? parsed.data : null;
 }
 
 /** Only an explicit, standalone OK can mark the message correct. */
@@ -210,7 +215,11 @@ function parseFeedback(raw: string, original: string): Feedback | null {
     .map((line) => line.trim())
     .filter((line) => line !== "" && !/^```[a-z]*$/iu.test(line));
   if (lines.length === 1 && /^ok[.!]?$/iu.test(lines[0] ?? "")) {
-    return { corrected: original, corrections: [] };
+    const parsed = feedbackSchema.safeParse({
+      corrected: original,
+      corrections: [],
+    });
+    return parsed.success ? parsed.data : null;
   }
   const edits = lines
     .map(correctionLine)

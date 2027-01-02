@@ -55,13 +55,18 @@ export default defineConfig({
       // Pure logic only; the workers, IndexedDB, audio and hooks run in the
       // browser and are exercised by the end-to-end suite.
       include: [
+        "src/lib/asrProtocol.ts",
         "src/lib/diff.ts",
+        "src/lib/llmConfig.ts",
+        "src/lib/modelAuditSchemas.ts",
         "src/lib/prompts.ts",
         "src/lib/resample.ts",
         "src/lib/schemas.ts",
-        "src/lib/transcript.ts",
         "src/lib/sentences.ts",
-        "src/lib/llmConfig.ts",
+        "src/lib/theme.ts",
+        "src/lib/transcript.ts",
+        "src/lib/ttsProtocol.ts",
+        "src/lib/workerClient.ts",
       ],
       thresholds: {
         statements: 100,

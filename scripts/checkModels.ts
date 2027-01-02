@@ -5,6 +5,15 @@
 // downloads, likes, and whether a newer commit exists are reported for review.
 //
 // Usage: node scripts/checkModels.ts  (exit code 1 when any check fails)
+import { z } from "zod";
+
+import {
+  commitInfoSchema,
+  modelInfoSchema,
+  scannerStatusSchema,
+  treeEntrySchema,
+} from "../src/lib/modelAuditSchemas.ts";
+import type { ModelInfo, TreeEntry } from "../src/lib/modelAuditSchemas.ts";
 import {
   ASR_OPTIONS,
   LLM_REVISIONS,
@@ -34,40 +43,14 @@ interface Target {
   path?: string;
 }
 
-interface ModelInfo {
-  sha: string;
-  downloads?: number;
-  likes?: number;
-  gated?: boolean | string;
-  disabled?: boolean;
-  private?: boolean;
-  cardData?: { license?: string };
-}
-
-interface TreeEntry {
-  type: "file" | "directory";
-  path: string;
-  /** Overall `status` plus one `{ status }` entry per scanner. */
-  securityFileStatus?: Record<string, unknown>;
-}
-
-/**
- * Whether a value is a plain object.
- * @param value - Anything.
- * @returns True for non-null objects.
- */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
 /**
  * One scanner's status string.
  * @param result - The scanner's entry.
  * @returns The status, or undefined when missing.
  */
 function scannerStatus(result: unknown): string | undefined {
-  const status = isRecord(result) ? result["status"] : undefined;
-  return typeof status === "string" ? status : undefined;
+  const parsed = scannerStatusSchema.safeParse(result);
+  return parsed.success ? parsed.data.status : undefined;
 }
 
 /**
@@ -109,26 +92,51 @@ function parseAllowedUrl(url: string): string {
 }
 
 /**
- * Fetches JSON from an allowlisted API origin, following Hub pagination.
- * @param url - First page.
- * @returns Every page, concatenated when the pages are arrays.
+ * Fetches from an allowlisted API origin and fails on non-OK status.
+ * @param url - Candidate URL.
+ * @returns The OK response.
  */
-async function getJson<T>(url: string): Promise<T> {
+async function fetchAllowed(url: string): Promise<Response> {
   const response = await fetch(parseAllowedUrl(url), {
     headers: { "User-Agent": "sprachpartner-model-audit" },
   });
   if (!response.ok) {
     throw new Error(`${response.status} for ${url}`);
   }
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  const body = (await response.json()) as T;
+  return response;
+}
+
+/**
+ * Fetches and validates JSON from an allowlisted API origin.
+ * @param url - Target URL.
+ * @param schema - Zod schema for the response body.
+ * @returns Validated response body.
+ */
+async function getJson<T>(url: string, schema: z.ZodType<T>): Promise<T> {
+  const response = await fetchAllowed(url);
+  return schema.parse(await response.json());
+}
+
+/**
+ * Fetches and validates a paginated JSON array from an allowlisted API origin.
+ * @param url - First page.
+ * @param itemSchema - Zod schema for each array item.
+ * @returns Every page concatenated.
+ */
+async function getJsonArray<T>(
+  url: string,
+  itemSchema: z.ZodType<T>,
+): Promise<readonly T[]> {
+  const response = await fetchAllowed(url);
+  const page = z
+    .array(itemSchema)
+    .readonly()
+    .parse(await response.json());
   const next = nextPage(response);
-  if (next !== undefined && Array.isArray(body)) {
-    const rest = await getJson<T>(next);
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    return [...body, ...(rest as unknown[])] as T;
+  if (next === undefined) {
+    return page;
   }
-  return body;
+  return [...page, ...(await getJsonArray(next, itemSchema))];
 }
 
 /**
@@ -230,10 +238,11 @@ async function auditHub(
 ): Promise<{ summary: string; problems: string[] }> {
   const { repo, revision } = target;
   const [pinned, head, tree] = await Promise.all([
-    getJson<ModelInfo>(`${HUB}/${repo}/revision/${revision}`),
-    getJson<ModelInfo>(`${HUB}/${repo}`),
-    getJson<TreeEntry[]>(
+    getJson(`${HUB}/${repo}/revision/${revision}`, modelInfoSchema),
+    getJson(`${HUB}/${repo}`, modelInfoSchema),
+    getJsonArray(
       `${HUB}/${repo}/tree/${revision}/${target.path ?? ""}?recursive=true&expand=true`,
+      treeEntrySchema,
     ),
   ]);
   const files = tree.filter((entry) => entry.type === "file");
@@ -256,10 +265,11 @@ async function auditHub(
  */
 async function auditLibraries(): Promise<string[]> {
   const base = `https://api.github.com/repos/${LIB_REPOSITORY}/commits`;
-  const pinned = await getJson<{ sha: string }>(
+  const pinned = await getJson(
     `${base}/${MODEL_LIB_REVISION}`,
+    commitInfoSchema,
   );
-  const head = await getJson<{ sha: string }>(`${base}/main`);
+  const head = await getJson(`${base}/main`, commitInfoSchema);
   const newer = head.sha === pinned.sha ? "" : `; newer commit ${head.sha}`;
   console.log(
     `${LIB_REPOSITORY}@${MODEL_LIB_REVISION.slice(0, 7)} (GitHub)${newer}`,
