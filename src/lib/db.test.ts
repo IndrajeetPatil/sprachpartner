@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vite-plus/test";
 
 import { ASR_OPTIONS, LLM_OPTIONS } from "./models.ts";
+import { MAX_MESSAGE_LENGTH } from "./schemas.ts";
 import type { Conversation, Settings, VocabEntry } from "./schemas.ts";
 
 interface StoreData {
@@ -142,6 +143,49 @@ describe("db validation boundaries", () => {
     expect((await db.listConversations()).map((item) => item.id)).toStrictEqual(
       ["c1"],
     );
+  });
+
+  test("preserves previously valid legacy stored conversations", async () => {
+    vi.resetModules();
+    const stores = createFakeIdb();
+    const db = await import("./db.ts");
+
+    const legacyLong = sampleConversation({
+      id: "legacy-long",
+      updatedAt: 5,
+      createdAt: 5,
+      messages: [
+        {
+          id: "m-long",
+          role: "learner",
+          text: "x".repeat(MAX_MESSAGE_LENGTH + 250),
+          at: 5,
+          feedback: {
+            corrected: "x".repeat(MAX_MESSAGE_LENGTH + 250),
+            corrections: [
+              {
+                wrong: "x",
+                right: "y",
+                type: "grammar",
+                explanation: "",
+              },
+            ],
+          },
+        },
+      ],
+    });
+    stores.get("conversations")?.rows.set("legacy-long", legacyLong);
+
+    const listed = await db.listConversations();
+    expect(listed.map((item) => item.id)).toStrictEqual(["legacy-long"]);
+    const fetched = await db.getConversation("legacy-long");
+    expect(fetched?.messages[0]?.text.length).toBe(MAX_MESSAGE_LENGTH + 250);
+
+    await db.saveConversation({
+      ...legacyLong,
+      updatedAt: 6,
+    });
+    expect((await db.getConversation("legacy-long"))?.updatedAt).toBe(6);
   });
 
   test("validates vocabulary entries on write and skips corrupt reads", async () => {

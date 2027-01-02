@@ -3,11 +3,11 @@ import { describe, expect, test } from "vite-plus/test";
 import { ASR_OPTIONS, LLM_OPTIONS } from "./models.ts";
 import {
   MAX_MESSAGE_LENGTH,
-  MAX_TOPIC_LENGTH,
   conversationSchema,
   correctionSchema,
   feedbackSchema,
   levelSchema,
+  messageTextSchema,
   settingsSchema,
   themeSchema,
   vocabEntrySchema,
@@ -153,17 +153,12 @@ describe("schemas", () => {
     ).toBe(true);
   });
 
-  test("enforce string length bounds while permitting empty topic", () => {
+  test("enforce non-empty stored strings while preserving long historical records", () => {
+    const longText = "x".repeat(MAX_MESSAGE_LENGTH + 500);
     expect(
       conversationSchema.safeParse({ ...validConversation(), topic: "x" })
         .success,
     ).toBe(true);
-    expect(
-      conversationSchema.safeParse({
-        ...validConversation(),
-        topic: "x".repeat(MAX_TOPIC_LENGTH + 1),
-      }).success,
-    ).toBe(false);
     expect(
       conversationSchema.safeParse({ ...validConversation(), id: "" }).success,
     ).toBe(false);
@@ -172,36 +167,42 @@ describe("schemas", () => {
         .success,
     ).toBe(false);
     expect(
-      correctionSchema.safeParse({ ...validCorrection(), explanation: "" })
-        .success,
-    ).toBe(false);
+      conversationSchema.safeParse({
+        ...validConversation(),
+        messages: [{ ...validMessage(), text: longText }],
+      }).success,
+    ).toBe(true);
     expect(
       vocabEntrySchema.safeParse({
         ...validVocabEntry(),
-        example: "x".repeat(MAX_MESSAGE_LENGTH + 1),
+        example: longText,
+        explanation: "",
       }).success,
-    ).toBe(false);
+    ).toBe(true);
     expect(
       conversationSchema.safeParse({
         ...validConversation(),
-        messages: [
-          {
-            ...validMessage(),
-            text: "x".repeat(MAX_MESSAGE_LENGTH + 1),
-          },
-        ],
+        messages: [{ ...validMessage(), text: "" }],
       }).success,
     ).toBe(false);
   });
 
-  test("enforce array length bounds", () => {
+  test("bound new composer input length without restricting stored arrays", () => {
+    expect(messageTextSchema.safeParse("").success).toBe(false);
+    expect(
+      messageTextSchema.safeParse("x".repeat(MAX_MESSAGE_LENGTH)).success,
+    ).toBe(true);
+    expect(
+      messageTextSchema.safeParse("x".repeat(MAX_MESSAGE_LENGTH + 1)).success,
+    ).toBe(false);
+
     const manyCorrections = Array.from({ length: 51 }, () => validCorrection());
     expect(
       feedbackSchema.safeParse({
         corrected: "Hallo",
         corrections: manyCorrections,
       }).success,
-    ).toBe(false);
+    ).toBe(true);
 
     const manyMessages = Array.from({ length: 1001 }, (_, index) => ({
       id: `m-${index}`,
@@ -214,7 +215,7 @@ describe("schemas", () => {
         ...validConversation(),
         messages: manyMessages,
       }).success,
-    ).toBe(false);
+    ).toBe(true);
   });
 
   test("validate settings model IDs and default legacy voice", () => {
