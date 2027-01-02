@@ -13,6 +13,8 @@ function entry(html: Document): string | null {
 async function deployedEntry(): Promise<string | null> {
   const response = await fetch(import.meta.env.BASE_URL, { cache: "no-store" });
   if (!response.ok) return null;
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!contentType.toLowerCase().includes("text/html")) return null;
   return entry(
     new DOMParser().parseFromString(await response.text(), "text/html"),
   );
