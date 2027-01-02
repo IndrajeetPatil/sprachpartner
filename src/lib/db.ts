@@ -1,3 +1,6 @@
+import { openDB } from "idb";
+import type { DBSchema, IDBPDatabase } from "idb";
+
 import { DEFAULT_ASR, DEFAULT_LLM } from "./models.ts";
 // The only storage: an IndexedDB database in this browser. Nothing is sent
 // anywhere. Every read is validated, so a corrupt record is skipped rather
@@ -25,31 +28,22 @@ const DEFAULT_SETTINGS: Settings = {
   voice: "natural",
 };
 
-let opening: Promise<IDBDatabase> | null = null;
-
-/**
- * Wraps an IndexedDB request in a promise.
- * @param request - Request.
- * @returns Its result.
- */
-async function done<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.addEventListener("success", () => resolve(request.result));
-    request.addEventListener("error", () =>
-      reject(request.error ?? new Error("IndexedDB request failed")),
-    );
-  });
+/** Stored values stay `unknown` until a Zod schema has checked them. */
+interface SprachpartnerDb extends DBSchema {
+  [CONVERSATIONS]: { key: string; value: unknown };
+  [VOCABULARY]: { key: string; value: unknown };
+  [SETTINGS]: { key: string; value: unknown };
 }
+
+let connection: Promise<IDBPDatabase<SprachpartnerDb>> | null = null;
 
 /**
  * Opens (and on first use creates) the database.
  * @returns The database.
  */
-async function open(): Promise<IDBDatabase> {
-  opening ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
-    request.addEventListener("upgradeneeded", () => {
-      const db = request.result;
+async function open(): Promise<IDBPDatabase<SprachpartnerDb>> {
+  connection ??= openDB<SprachpartnerDb>(DB_NAME, DB_VERSION, {
+    upgrade: (db) => {
       if (!db.objectStoreNames.contains(CONVERSATIONS)) {
         db.createObjectStore(CONVERSATIONS, { keyPath: "id" });
       }
@@ -59,26 +53,9 @@ async function open(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(SETTINGS)) {
         db.createObjectStore(SETTINGS);
       }
-    });
-    request.addEventListener("success", () => resolve(request.result));
-    request.addEventListener("error", () =>
-      reject(request.error ?? new Error("cannot open IndexedDB")),
-    );
+    },
   });
-  return opening;
-}
-
-/**
- * An object store in a fresh transaction.
- * @param name - Store name.
- * @param mode - Transaction mode.
- * @returns The store.
- */
-async function store(
-  name: string,
-  mode: IDBTransactionMode = "readonly",
-): Promise<IDBObjectStore> {
-  return (await open()).transaction(name, mode).objectStore(name);
+  return connection;
 }
 
 /**
@@ -86,7 +63,7 @@ async function store(
  * @returns Valid conversations.
  */
 async function listConversations(): Promise<Conversation[]> {
-  const rows = await done((await store(CONVERSATIONS)).getAll());
+  const rows = await (await open()).getAll(CONVERSATIONS);
   return rows
     .flatMap((row: unknown) => {
       const parsed = conversationSchema.safeParse(row);
@@ -101,7 +78,7 @@ async function listConversations(): Promise<Conversation[]> {
  * @returns The conversation, or null.
  */
 async function getConversation(id: string): Promise<Conversation | null> {
-  const row: unknown = await done((await store(CONVERSATIONS)).get(id));
+  const row: unknown = await (await open()).get(CONVERSATIONS, id);
   const parsed = conversationSchema.safeParse(row);
   return parsed.success
     ? { ...parsed.data, messages: parsed.data.messages.map(restoreCheck) }
@@ -114,16 +91,7 @@ async function getConversation(id: string): Promise<Conversation | null> {
  */
 async function saveConversation(conversation: Conversation): Promise<void> {
   const validated = conversationSchema.parse(conversation);
-  const target = await store(CONVERSATIONS, "readwrite");
-  // A put can succeed before the browser aborts the transaction at commit.
-  await new Promise<void>((resolve, reject) => {
-    const { transaction } = target;
-    transaction.addEventListener("complete", () => resolve());
-    transaction.addEventListener("abort", () =>
-      reject(transaction.error ?? new Error("Could not save the conversation")),
-    );
-    target.put(validated);
-  });
+  await (await open()).put(CONVERSATIONS, validated);
 }
 
 /**
@@ -131,7 +99,7 @@ async function saveConversation(conversation: Conversation): Promise<void> {
  * @param id - Conversation id.
  */
 async function deleteConversation(id: string): Promise<void> {
-  await done((await store(CONVERSATIONS, "readwrite")).delete(id));
+  await (await open()).delete(CONVERSATIONS, id);
 }
 
 /**
@@ -139,7 +107,7 @@ async function deleteConversation(id: string): Promise<void> {
  * @returns Valid entries.
  */
 async function listVocabulary(): Promise<VocabEntry[]> {
-  const rows = await done((await store(VOCABULARY)).getAll());
+  const rows = await (await open()).getAll(VOCABULARY);
   return rows
     .flatMap((row: unknown) => {
       const parsed = vocabEntrySchema.safeParse(row);
@@ -157,8 +125,12 @@ async function addVocabulary(entries: readonly VocabEntry[]): Promise<void> {
     return;
   }
   const validated = entries.map((entry) => vocabEntrySchema.parse(entry));
-  const target = await store(VOCABULARY, "readwrite");
-  await Promise.all(validated.map(async (entry) => done(target.put(entry))));
+  const db = await open();
+  const transaction = db.transaction(VOCABULARY, "readwrite");
+  await Promise.all([
+    ...validated.map(async (entry) => transaction.store.put(entry)),
+    transaction.done,
+  ]);
 }
 
 /**
@@ -166,7 +138,7 @@ async function addVocabulary(entries: readonly VocabEntry[]): Promise<void> {
  * @param id - Entry id.
  */
 async function deleteVocabulary(id: string): Promise<void> {
-  await done((await store(VOCABULARY, "readwrite")).delete(id));
+  await (await open()).delete(VOCABULARY, id);
 }
 
 /**
@@ -174,7 +146,7 @@ async function deleteVocabulary(id: string): Promise<void> {
  * @returns Settings.
  */
 async function loadSettings(): Promise<Settings> {
-  const row: unknown = await done((await store(SETTINGS)).get(SETTINGS_KEY));
+  const row: unknown = await (await open()).get(SETTINGS, SETTINGS_KEY);
   const parsed = settingsSchema.safeParse(row);
   return parsed.success ? parsed.data : DEFAULT_SETTINGS;
 }
@@ -185,7 +157,7 @@ async function loadSettings(): Promise<Settings> {
  */
 async function saveSettings(settings: Settings): Promise<void> {
   const validated = settingsSchema.parse(settings);
-  await done((await store(SETTINGS, "readwrite")).put(validated, SETTINGS_KEY));
+  await (await open()).put(SETTINGS, validated, SETTINGS_KEY);
 }
 
 export {
